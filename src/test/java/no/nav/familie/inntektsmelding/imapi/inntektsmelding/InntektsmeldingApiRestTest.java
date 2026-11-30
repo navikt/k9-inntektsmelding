@@ -1,7 +1,11 @@
 package no.nav.familie.inntektsmelding.imapi.inntektsmelding;
 
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
@@ -39,6 +43,7 @@ import no.nav.k9.inntektsmelding.imapi.inntektsmelding.SendInntektsmeldingReques
 import no.nav.k9.inntektsmelding.imapi.inntektsmelding.SendInntektsmeldingResponse;
 import no.nav.k9.inntektsmelding.imapi.inntektsmelding.SendRefusjonOmsorgspengerRequest;
 import no.nav.k9.inntektsmelding.imapi.inntektsmelding.SendRefusjonOmsorgspengerResponse;
+import no.nav.vedtak.exception.ManglerTilgangException;
 
 @ExtendWith(MockitoExtension.class)
 class InntektsmeldingApiRestTest {
@@ -100,7 +105,23 @@ class InntektsmeldingApiRestTest {
 
         assertThat(svar.success()).isTrue();
         assertThat(svar.inntektsmeldingUuid()).isEqualTo(inntektsmeldingUuid);
-        verify(mottakTjeneste).mottaInntektsmelding(request, PERSON_INFO);
+        var rekkefølge = inOrder(tilgang, personTjeneste, mottakTjeneste);
+        rekkefølge.verify(tilgang).sjekkAtSystemHarTilgangTilArbeidstaker(PERSON_IDENT,
+            new no.nav.familie.inntektsmelding.typer.dto.OrganisasjonsnummerDto(ORGNUMMER), request.startdato());
+        rekkefølge.verify(personTjeneste).hentPersonFraIdent(PERSON_IDENT);
+        rekkefølge.verify(mottakTjeneste).mottaInntektsmelding(request, PERSON_INFO);
+    }
+
+    @Test
+    void skal_avvise_inntektsmelding_uten_tilgang_før_personoppslag_og_mottak() {
+        var request = lagSendInntektsmeldingRequest(UUID.randomUUID());
+        doThrow(new ManglerTilgangException("IM-00403", "Mangler tilgang"))
+            .when(tilgang).sjekkAtSystemHarTilgangTilArbeidstaker(PERSON_IDENT,
+                new no.nav.familie.inntektsmelding.typer.dto.OrganisasjonsnummerDto(ORGNUMMER), request.startdato());
+
+        assertThrows(ManglerTilgangException.class, () -> inntektsmeldingApiRest.sendInntektsmelding(request));
+
+        verifyNoInteractions(personTjeneste, mottakTjeneste);
     }
 
     @Test
@@ -144,7 +165,23 @@ class InntektsmeldingApiRestTest {
 
         assertThat(svar.success()).isTrue();
         assertThat(svar.inntektsmeldingUuid()).isEqualTo(inntektsmeldingUuid);
-        verify(mottakTjeneste).mottaInntektsmeldingForOmsorgspengerRefusjon(request, PERSON_INFO);
+        var rekkefølge = inOrder(tilgang, personTjeneste, mottakTjeneste);
+        rekkefølge.verify(tilgang).sjekkAtSystemHarTilgangTilArbeidstaker(PERSON_IDENT,
+            new no.nav.familie.inntektsmelding.typer.dto.OrganisasjonsnummerDto(ORGNUMMER), request.startdato());
+        rekkefølge.verify(personTjeneste).hentPersonFraIdent(PERSON_IDENT);
+        rekkefølge.verify(mottakTjeneste).mottaInntektsmeldingForOmsorgspengerRefusjon(request, PERSON_INFO);
+    }
+
+    @Test
+    void skal_avvise_refusjonskrav_uten_tilgang_før_personoppslag_og_mottak() {
+        var request = lagRefusjonOmsorgspengerRequest();
+        doThrow(new ManglerTilgangException("IM-00403", "Mangler tilgang"))
+            .when(tilgang).sjekkAtSystemHarTilgangTilArbeidstaker(PERSON_IDENT,
+                new no.nav.familie.inntektsmelding.typer.dto.OrganisasjonsnummerDto(ORGNUMMER), request.startdato());
+
+        assertThrows(ManglerTilgangException.class, () -> inntektsmeldingApiRest.sendRefusjonskravOmsorgspenger(request));
+
+        verifyNoInteractions(personTjeneste, mottakTjeneste);
     }
 
     @Test

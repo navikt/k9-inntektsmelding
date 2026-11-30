@@ -14,15 +14,21 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import no.nav.familie.inntektsmelding.integrasjoner.aareg.ArbeidsforholdDto;
+import no.nav.familie.inntektsmelding.integrasjoner.aareg.ArbeidsforholdTjeneste;
 import no.nav.familie.inntektsmelding.integrasjoner.aareg.ArbeidstakerTjeneste;
 import no.nav.familie.inntektsmelding.integrasjoner.altinn.AltinnTilgangTjeneste;
 import no.nav.familie.inntektsmelding.integrasjoner.inntektskomponent.InntektTjeneste;
@@ -71,6 +77,9 @@ class TilgangTjenesteTest {
     private ArbeidstakerTjeneste arbeidstakerTjeneste;
 
     @Mock
+    private ArbeidsforholdTjeneste arbeidsforholdTjeneste;
+
+    @Mock
     private InntektTjeneste inntektTjeneste;
 
     @Mock
@@ -78,7 +87,8 @@ class TilgangTjenesteTest {
 
     @BeforeEach
     void setUp() {
-        tilgangTjeneste = new TilgangTjeneste(pipTjeneste, altinnTilgangTjeneste, sifAbacPdpKlient, arbeidstakerTjeneste, inntektTjeneste, personTjeneste);
+        tilgangTjeneste = new TilgangTjeneste(pipTjeneste, altinnTilgangTjeneste, sifAbacPdpKlient, arbeidstakerTjeneste,
+            arbeidsforholdTjeneste, inntektTjeneste, personTjeneste);
     }
 
     @AfterEach
@@ -421,6 +431,59 @@ class TilgangTjenesteTest {
     void test_sjekk_om_systembruker_kall_ok() {
         KontekstHolder.setKontekst(fakeRequestKontekts(IdentType.Systemressurs));
         assertDoesNotThrow(() -> tilgangTjeneste.sjekkErSystembruker());
+    }
+
+    @ParameterizedTest
+    @MethodSource("aktiveAnsettelsesperioder")
+    void system_med_aktivt_arbeidsforhold_gir_tilgang_uten_altinn(ArbeidsforholdDto.Ansettelsesperiode periode) {
+        KontekstHolder.setKontekst(fakeRequestKontekts(IdentType.Systemressurs));
+        when(arbeidsforholdTjeneste.hentArbeidsforhold(FNR, DATO, DATO))
+            .thenReturn(List.of(new ArbeidsforholdDto(ORGNR.orgnr(), periode)));
+
+        assertDoesNotThrow(() -> tilgangTjeneste.sjekkAtSystemHarTilgangTilArbeidstaker(FNR, ORGNR, DATO));
+
+        verifyNoInteractions(altinnTilgangTjeneste, arbeidstakerTjeneste);
+    }
+
+    private static Stream<ArbeidsforholdDto.Ansettelsesperiode> aktiveAnsettelsesperioder() {
+        return Stream.of(
+            new ArbeidsforholdDto.Ansettelsesperiode(DATO, null),
+            new ArbeidsforholdDto.Ansettelsesperiode(DATO.minusYears(1), DATO),
+            new ArbeidsforholdDto.Ansettelsesperiode(DATO, DATO));
+    }
+
+    @ParameterizedTest
+    @MethodSource("arbeidsforholdUtenTilgang")
+    void system_uten_aktivt_arbeidsforhold_i_bedriften_avvises(List<ArbeidsforholdDto> arbeidsforhold) {
+        KontekstHolder.setKontekst(fakeRequestKontekts(IdentType.Systemressurs));
+        when(arbeidsforholdTjeneste.hentArbeidsforhold(FNR, DATO, DATO)).thenReturn(arbeidsforhold);
+
+        var ex = assertThrows(ManglerTilgangException.class,
+            () -> tilgangTjeneste.sjekkAtSystemHarTilgangTilArbeidstaker(FNR, ORGNR, DATO));
+
+        assertThat(ex.getMessage()).contains("Arbeidstaker har ikke arbeidsforhold i bedriften.");
+    }
+
+    private static Stream<Arguments> arbeidsforholdUtenTilgang() {
+        return Stream.of(
+            Arguments.of(List.of()),
+            Arguments.of(List.of(new ArbeidsforholdDto("987654321", new ArbeidsforholdDto.Ansettelsesperiode(DATO, null)))),
+            Arguments.of(List.of(new ArbeidsforholdDto(ORGNR.orgnr(), new ArbeidsforholdDto.Ansettelsesperiode(DATO.minusYears(1), DATO.minusDays(1))))),
+            Arguments.of(List.of(new ArbeidsforholdDto(ORGNR.orgnr(), new ArbeidsforholdDto.Ansettelsesperiode(DATO.plusDays(1), null)))),
+            Arguments.of(List.of(new ArbeidsforholdDto(ORGNR.orgnr(), null))),
+            Arguments.of(List.of(new ArbeidsforholdDto(ORGNR.orgnr(), new ArbeidsforholdDto.Ansettelsesperiode(null, null)))));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = IdentType.class, names = {"InternBruker", "EksternBruker"})
+    void arbeidsforhold_for_system_avviser_brukerkall_før_oppslag(IdentType identType) {
+        KontekstHolder.setKontekst(fakeRequestKontekts(identType));
+
+        var ex = assertThrows(ManglerTilgangException.class,
+            () -> tilgangTjeneste.sjekkAtSystemHarTilgangTilArbeidstaker(FNR, ORGNR, DATO));
+
+        assertThat(ex.getMessage()).contains("Kun systemkall støttes.");
+        verifyNoInteractions(arbeidsforholdTjeneste, altinnTilgangTjeneste);
     }
 
     private static PersonInfo lagPersonInfo() {

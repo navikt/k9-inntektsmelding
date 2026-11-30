@@ -2,6 +2,7 @@ package no.nav.familie.inntektsmelding.server.tilgangsstyring;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -15,6 +16,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import no.nav.familie.inntektsmelding.integrasjoner.aareg.ArbeidsforholdDto;
+import no.nav.familie.inntektsmelding.integrasjoner.aareg.ArbeidsforholdTjeneste;
 import no.nav.familie.inntektsmelding.integrasjoner.aareg.ArbeidstakerTjeneste;
 import no.nav.familie.inntektsmelding.integrasjoner.altinn.AltinnTilgangTjeneste;
 import no.nav.familie.inntektsmelding.integrasjoner.inntektskomponent.InntektTjeneste;
@@ -42,6 +44,7 @@ public class TilgangTjeneste implements Tilgang {
     private final PipTjeneste pipTjeneste;
     private final SifAbacPdpKlient sifAbacPdpKlient;
     private final ArbeidstakerTjeneste arbeidstakerTjeneste;
+    private final ArbeidsforholdTjeneste arbeidsforholdTjeneste;
     private final InntektTjeneste inntektTjeneste;
     private final PersonTjeneste personTjeneste;
 
@@ -50,12 +53,14 @@ public class TilgangTjeneste implements Tilgang {
                            AltinnTilgangTjeneste altinnTilgangTjeneste,
                            SifAbacPdpKlient sifAbacPdpKlient,
                            ArbeidstakerTjeneste arbeidstakerTjeneste,
+                           ArbeidsforholdTjeneste arbeidsforholdTjeneste,
                            InntektTjeneste inntektTjeneste,
                            PersonTjeneste personTjeneste) {
         this.pipTjeneste = pipTjeneste;
         this.altinnTilgangTjeneste = altinnTilgangTjeneste;
         this.sifAbacPdpKlient = sifAbacPdpKlient;
         this.arbeidstakerTjeneste = arbeidstakerTjeneste;
+        this.arbeidsforholdTjeneste = arbeidsforholdTjeneste;
         this.inntektTjeneste = inntektTjeneste;
         this.personTjeneste = personTjeneste;
     }
@@ -161,10 +166,20 @@ public class TilgangTjeneste implements Tilgang {
     }
 
     private void sjekkArbeidsforholdIAareg(PersonIdent fødselsnummer, OrganisasjonsnummerDto organisasjonsnummer, LocalDate dato) {
-        var harArbeidsforholdIBedriften = arbeidstakerTjeneste.finnArbeidsforholdInnsenderHarTilgangTil(fødselsnummer, dato, dato)
-            .stream()
-            .filter(arbeidsforhold -> organisasjonsnummer.orgnr().equals(arbeidsforhold.organisasjonsnummer()))
-            .anyMatch(arbeidsforhold -> erAktivPåDato(arbeidsforhold.ansettelsesperiode(), dato));
+        List<ArbeidsforholdDto> arbeidsforhold = arbeidstakerTjeneste.finnArbeidsforholdInnsenderHarTilgangTil(fødselsnummer, dato, dato);
+        sjekkArbeidsforholdIBedriften(arbeidsforhold, organisasjonsnummer, dato);
+    }
+
+    @Override
+    public void sjekkAtSystemHarTilgangTilArbeidstaker(PersonIdent fødselsnummer, OrganisasjonsnummerDto organisasjonsnummer, LocalDate dato) {
+        sjekkErSystembruker();
+        sjekkArbeidsforholdIBedriften(arbeidsforholdTjeneste.hentArbeidsforhold(fødselsnummer, dato, dato), organisasjonsnummer, dato);
+    }
+
+    private static void sjekkArbeidsforholdIBedriften(List<ArbeidsforholdDto> arbeidsforhold, OrganisasjonsnummerDto organisasjonsnummer, LocalDate dato) {
+        var harArbeidsforholdIBedriften = arbeidsforhold.stream()
+            .filter(forhold -> organisasjonsnummer.orgnr().equals(forhold.organisasjonsnummer()))
+            .anyMatch(forhold -> erAktivPåDato(forhold.ansettelsesperiode(), dato));
         if (!harArbeidsforholdIBedriften) {
             ikkeTilgang("Arbeidstaker har ikke arbeidsforhold i bedriften.");
         }
