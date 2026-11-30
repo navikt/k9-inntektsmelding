@@ -2,8 +2,10 @@ package no.nav.familie.inntektsmelding.imapi.inntektsmelding;
 
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -51,6 +53,8 @@ class InntektsmeldingApiRestTest {
     private static final String FNR = "11111111111";
     private static final AktørIdEntitet AKTØR_ID = new AktørIdEntitet("1234567890123");
     private static final PersonIdent PERSON_IDENT = new PersonIdent(FNR);
+    private static final no.nav.familie.inntektsmelding.typer.dto.OrganisasjonsnummerDto ORGNR_DTO =
+        new no.nav.familie.inntektsmelding.typer.dto.OrganisasjonsnummerDto(ORGNUMMER);
     private static final PersonInfo PERSON_INFO = new PersonInfo("Ola", "Kari","Nordmann", new PersonIdent("12345678901"), new AktørIdEntitet(AKTØR_ID.getAktørId()), LocalDate.of(1990, 1, 1), "99887766");
 
     private InntektsmeldingApiRest inntektsmeldingApiRest;
@@ -98,6 +102,7 @@ class InntektsmeldingApiRestTest {
         var request = lagSendInntektsmeldingRequest(forespørselUuid);
         var forventetSvar = new SendInntektsmeldingResponse(true, inntektsmeldingUuid, null);
 
+        gittArbeidsforholdIBedriften(request.startdato());
         when(personTjeneste.hentPersonFraIdent(PERSON_IDENT)).thenReturn(PERSON_INFO);
         when(mottakTjeneste.mottaInntektsmelding(request, PERSON_INFO)).thenReturn(forventetSvar);
 
@@ -106,21 +111,34 @@ class InntektsmeldingApiRestTest {
         assertThat(svar.success()).isTrue();
         assertThat(svar.inntektsmeldingUuid()).isEqualTo(inntektsmeldingUuid);
         var rekkefølge = inOrder(tilgang, personTjeneste, mottakTjeneste);
-        rekkefølge.verify(tilgang).sjekkAtSystemHarTilgangTilArbeidstaker(PERSON_IDENT,
-            new no.nav.familie.inntektsmelding.typer.dto.OrganisasjonsnummerDto(ORGNUMMER), request.startdato());
+        rekkefølge.verify(tilgang).sjekkErSystembruker();
+        rekkefølge.verify(tilgang).harArbeidsforholdIBedriften(PERSON_IDENT, ORGNR_DTO, request.startdato());
         rekkefølge.verify(personTjeneste).hentPersonFraIdent(PERSON_IDENT);
         rekkefølge.verify(mottakTjeneste).mottaInntektsmelding(request, PERSON_INFO);
     }
 
     @Test
-    void skal_avvise_inntektsmelding_uten_tilgang_før_personoppslag_og_mottak() {
+    void skal_avvise_inntektsmelding_fra_ikke_systembruker_før_arbeidsforholdsoppslag() {
         var request = lagSendInntektsmeldingRequest(UUID.randomUUID());
-        doThrow(new ManglerTilgangException("IM-00403", "Mangler tilgang"))
-            .when(tilgang).sjekkAtSystemHarTilgangTilArbeidstaker(PERSON_IDENT,
-                new no.nav.familie.inntektsmelding.typer.dto.OrganisasjonsnummerDto(ORGNUMMER), request.startdato());
+        doThrow(new ManglerTilgangException("IM-00403", "Mangler tilgang")).when(tilgang).sjekkErSystembruker();
 
         assertThrows(ManglerTilgangException.class, () -> inntektsmeldingApiRest.sendInntektsmelding(request));
 
+        verify(tilgang, never()).harArbeidsforholdIBedriften(any(), any(), any());
+        verifyNoInteractions(personTjeneste, mottakTjeneste);
+    }
+
+    @Test
+    void skal_returnere_mangler_arbeidsforhold_for_inntektsmelding_uten_arbeidsforhold_i_bedriften() {
+        var request = lagSendInntektsmeldingRequest(UUID.randomUUID());
+        when(tilgang.harArbeidsforholdIBedriften(PERSON_IDENT, ORGNR_DTO, request.startdato())).thenReturn(false);
+
+        var svar = inntektsmeldingApiRest.sendInntektsmelding(request);
+
+        assertThat(svar.success()).isFalse();
+        assertThat(svar.inntektsmeldingUuid()).isNull();
+        assertThat(svar.feilinformasjon().feilkode()).isEqualTo(FeilkodeDto.MANGLER_ARBEIDSFORHOLD);
+        assertThat(svar.feilinformasjon().referanseId()).isEqualTo(request.foresporselUuid().toString());
         verifyNoInteractions(personTjeneste, mottakTjeneste);
     }
 
@@ -129,6 +147,7 @@ class InntektsmeldingApiRestTest {
         var forespørselUuid = UUID.randomUUID();
         var request = lagSendInntektsmeldingRequest(forespørselUuid);
 
+        gittArbeidsforholdIBedriften(request.startdato());
         when(personTjeneste.hentPersonFraIdent(PERSON_IDENT)).thenReturn(null);
 
         var svar = inntektsmeldingApiRest.sendInntektsmelding(request);
@@ -158,6 +177,7 @@ class InntektsmeldingApiRestTest {
         var request = lagRefusjonOmsorgspengerRequest();
         var forventetSvar = new SendRefusjonOmsorgspengerResponse(true, inntektsmeldingUuid, null);
 
+        gittArbeidsforholdIBedriften(request.startdato());
         when(personTjeneste.hentPersonFraIdent(PERSON_IDENT)).thenReturn(PERSON_INFO);
         when(mottakTjeneste.mottaInntektsmeldingForOmsorgspengerRefusjon(request, PERSON_INFO)).thenReturn(forventetSvar);
 
@@ -166,21 +186,34 @@ class InntektsmeldingApiRestTest {
         assertThat(svar.success()).isTrue();
         assertThat(svar.inntektsmeldingUuid()).isEqualTo(inntektsmeldingUuid);
         var rekkefølge = inOrder(tilgang, personTjeneste, mottakTjeneste);
-        rekkefølge.verify(tilgang).sjekkAtSystemHarTilgangTilArbeidstaker(PERSON_IDENT,
-            new no.nav.familie.inntektsmelding.typer.dto.OrganisasjonsnummerDto(ORGNUMMER), request.startdato());
+        rekkefølge.verify(tilgang).sjekkErSystembruker();
+        rekkefølge.verify(tilgang).harArbeidsforholdIBedriften(PERSON_IDENT, ORGNR_DTO, request.startdato());
         rekkefølge.verify(personTjeneste).hentPersonFraIdent(PERSON_IDENT);
         rekkefølge.verify(mottakTjeneste).mottaInntektsmeldingForOmsorgspengerRefusjon(request, PERSON_INFO);
     }
 
     @Test
-    void skal_avvise_refusjonskrav_uten_tilgang_før_personoppslag_og_mottak() {
+    void skal_avvise_refusjonskrav_fra_ikke_systembruker_før_arbeidsforholdsoppslag() {
         var request = lagRefusjonOmsorgspengerRequest();
-        doThrow(new ManglerTilgangException("IM-00403", "Mangler tilgang"))
-            .when(tilgang).sjekkAtSystemHarTilgangTilArbeidstaker(PERSON_IDENT,
-                new no.nav.familie.inntektsmelding.typer.dto.OrganisasjonsnummerDto(ORGNUMMER), request.startdato());
+        doThrow(new ManglerTilgangException("IM-00403", "Mangler tilgang")).when(tilgang).sjekkErSystembruker();
 
         assertThrows(ManglerTilgangException.class, () -> inntektsmeldingApiRest.sendRefusjonskravOmsorgspenger(request));
 
+        verify(tilgang, never()).harArbeidsforholdIBedriften(any(), any(), any());
+        verifyNoInteractions(personTjeneste, mottakTjeneste);
+    }
+
+    @Test
+    void skal_returnere_mangler_arbeidsforhold_for_refusjonskrav_uten_arbeidsforhold_i_bedriften() {
+        var request = lagRefusjonOmsorgspengerRequest();
+        when(tilgang.harArbeidsforholdIBedriften(PERSON_IDENT, ORGNR_DTO, request.startdato())).thenReturn(false);
+
+        var svar = inntektsmeldingApiRest.sendRefusjonskravOmsorgspenger(request);
+
+        assertThat(svar.success()).isFalse();
+        assertThat(svar.inntektsmeldingUuid()).isNull();
+        assertThat(svar.feilinformasjon().feilkode()).isEqualTo(FeilkodeDto.MANGLER_ARBEIDSFORHOLD);
+        assertThat(svar.feilinformasjon().referanseId()).isEqualTo(null);
         verifyNoInteractions(personTjeneste, mottakTjeneste);
     }
 
@@ -188,12 +221,17 @@ class InntektsmeldingApiRestTest {
     void skal_returnere_feil_ved_ingen_aktørId_for_refusjonskrav() {
         var request = lagRefusjonOmsorgspengerRequest();
 
+        gittArbeidsforholdIBedriften(request.startdato());
         when(personTjeneste.hentPersonFraIdent(PERSON_IDENT)).thenReturn(null);
 
         var svar = inntektsmeldingApiRest.sendRefusjonskravOmsorgspenger(request);
 
         assertThat(svar.success()).isFalse();
         assertThat(svar.feilinformasjon().feilkode()).isEqualTo(FeilkodeDto.INGEN_AKTØR_ID);
+    }
+
+    private void gittArbeidsforholdIBedriften(LocalDate startdato) {
+        when(tilgang.harArbeidsforholdIBedriften(PERSON_IDENT, ORGNR_DTO, startdato)).thenReturn(true);
     }
 
     private InntektsmeldingDto lagInntektsmeldingDto(UUID inntektsmeldingUuid, UUID forespørselUuid) {
