@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 import no.nav.familie.inntektsmelding.database.JpaExtension;
+import no.nav.familie.inntektsmelding.forespørsel.modell.ForespørselEntitet;
 import no.nav.familie.inntektsmelding.forespørsel.modell.ForespørselRepository;
 import no.nav.familie.inntektsmelding.koder.Endringsårsak;
 import no.nav.familie.inntektsmelding.koder.ForespørselType;
@@ -543,6 +544,49 @@ class InntektsmeldingRepositoryTest extends EntityManagerAwareTest {
         // Assert
         assertThat(resultat).extracting(InntektsmeldingEntitet::getId).containsExactly(ider.get(1), ider.get(3));
         assertThat(begrenset).extracting(InntektsmeldingEntitet::getId).containsExactly(ider.get(1));
+    }
+
+    @Test
+    void skal_hente_på_loepenr_sortert_uten_datofilter_og_holde_tilbake_nye() {
+        // Arrange
+        var forespørselId = forespørselRepository.lagreForespørsel(START_DATO, YTELSETYPE, AKTØR_ID.getAktørId(), ARBEIDSGIVER_IDENT, SAKSNUMMER,
+            ForespørselType.BESTILT_AV_FAGSYSTEM, START_DATO, null);
+        var forespørsel = forespørselRepository.hentForespørsel(forespørselId).orElseThrow();
+
+        var nyligEldre = lagreInntektsmelding(forespørsel, START_DATO, LocalDateTime.now().minusMinutes(1));
+        var gammelStartdato = lagreInntektsmelding(forespørsel, START_DATO.minusYears(1), LocalDateTime.now().minusMinutes(2));
+        var akkuratOpprettet = lagreInntektsmelding(forespørsel, START_DATO, LocalDateTime.now());
+
+        clearHibernateCache();
+
+        var fraLoepenr = inntektsmeldingRepository.hentInntektsmelding(nyligEldre).getLoepenr() - 1;
+
+        // Act
+        var medLoepenr = inntektsmeldingRepository.hentInntektsmeldingerFraFilter(ARBEIDSGIVER_IDENT, null, null, START_DATO, START_DATO,
+            fraLoepenr);
+        var utenLoepenr = inntektsmeldingRepository.hentInntektsmeldingerFraFilter(ARBEIDSGIVER_IDENT, null, null, START_DATO, START_DATO,
+            null);
+
+        // Assert
+        assertThat(medLoepenr).extracting(InntektsmeldingEntitet::getId).containsExactly(nyligEldre, gammelStartdato);
+        assertThat(utenLoepenr).extracting(InntektsmeldingEntitet::getId).containsExactly(akkuratOpprettet, nyligEldre);
+    }
+
+    private Long lagreInntektsmelding(ForespørselEntitet forespørsel,
+                                      LocalDate startDato,
+                                      LocalDateTime opprettetTidspunkt) {
+        var im = InntektsmeldingEntitet.builder()
+            .medAktørId(AKTØR_ID)
+            .medKontaktperson(new KontaktpersonEntitet("Testy test", "999999999"))
+            .medYtelsetype(YTELSETYPE)
+            .medMånedInntekt(BigDecimal.valueOf(4000))
+            .medStartDato(startDato)
+            .medArbeidsgiverIdent(ARBEIDSGIVER_IDENT)
+            .medInntektsmeldingType(InntektsmeldingType.ORDINÆR)
+            .medForespørsel(forespørsel)
+            .medOpprettetTidspunkt(opprettetTidspunkt)
+            .build();
+        return inntektsmeldingRepository.lagreInntektsmelding(im);
     }
 
 

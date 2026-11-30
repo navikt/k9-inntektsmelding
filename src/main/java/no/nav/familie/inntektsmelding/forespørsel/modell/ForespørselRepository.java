@@ -21,6 +21,7 @@ import no.nav.familie.inntektsmelding.koder.Ytelsetype;
 import no.nav.familie.inntektsmelding.typer.dto.PeriodeDto;
 import no.nav.familie.inntektsmelding.typer.dto.SaksnummerDto;
 import no.nav.familie.inntektsmelding.typer.entitet.AktørIdEntitet;
+import no.nav.familie.inntektsmelding.utils.LoepenrSynlighet;
 
 @Dependent
 public class ForespørselRepository {
@@ -221,17 +222,21 @@ public class ForespørselRepository {
         if (ytelseType != null) {
             predicates.add(cb.equal(root.get("ytelseType"), ytelseType));
         }
-        if (fom != null) {
-            predicates.add(cb.greaterThanOrEqualTo(root.get("opprettetTidspunkt"), fom.atStartOfDay()));
-        }
-        if (tom != null) {
-            predicates.add(cb.lessThan(root.get("opprettetTidspunkt"), tom.plusDays(1).atStartOfDay()));
-        }
         if (fraLoepenr != null) {
+            // fom/tom ignoreres når løpenummer brukes som cursor, ellers kan rader hoppes over permanent
             predicates.add(cb.greaterThan(root.get("loepenr"), fraLoepenr));
+            predicates.add(cb.lessThan(root.get("opprettetTidspunkt"), LoepenrSynlighet.synlighetsgrense()));
+            cq.orderBy(cb.asc(root.get("loepenr")));
+        } else {
+            if (fom != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("opprettetTidspunkt"), fom.atStartOfDay()));
+            }
+            if (tom != null) {
+                predicates.add(cb.lessThan(root.get("opprettetTidspunkt"), tom.plusDays(1).atStartOfDay()));
+            }
+            cq.orderBy(cb.asc(root.get("opprettetTidspunkt")));
         }
         cq.where(predicates.toArray(new Predicate[0]));
-        cq.orderBy(cb.asc(root.get("opprettetTidspunkt")));
 
         var query = entityManager.createQuery(cq);
         query.setMaxResults(1001);

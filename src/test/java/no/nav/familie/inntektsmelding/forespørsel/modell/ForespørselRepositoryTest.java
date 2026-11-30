@@ -3,7 +3,9 @@ package no.nav.familie.inntektsmelding.forespørsel.modell;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -91,5 +93,37 @@ class ForespørselRepositoryTest extends EntityManagerAwareTest {
         assertThat(hentet.getEtterspurtePerioder()).hasSize(1);
         assertThat(hentet.getEtterspurtePerioder().get(0).fom()).isEqualTo(etterspurtPeriode.fom());
         assertThat(hentet.getEtterspurtePerioder().get(0).tom()).isEqualTo(etterspurtPeriode.tom());
+    }
+
+    @Test
+    void skal_hente_på_loepenr_sortert_uten_datofilter_og_holde_tilbake_nye() {
+        var orgnr = "888888888";
+        var nyligEldre = lagreForespørsel(orgnr);
+        var toDagerGammel = lagreForespørsel(orgnr);
+        var akkuratOpprettet = lagreForespørsel(orgnr);
+        settOpprettetTid(nyligEldre, LocalDateTime.now().minusMinutes(1));
+        settOpprettetTid(toDagerGammel, LocalDateTime.now().minusDays(2));
+        getEntityManager().clear();
+
+        var fraLoepenr = forespørselRepository.hentForespørsel(nyligEldre).orElseThrow().getLoepenr() - 1;
+        var iDag = LocalDate.now();
+
+        var medLoepenr = forespørselRepository.hentForespørslerFraFilter(orgnr, null, null, null, iDag, iDag, fraLoepenr);
+        var utenLoepenr = forespørselRepository.hentForespørslerFraFilter(orgnr, null, null, null, iDag, iDag, null);
+
+        assertThat(medLoepenr).extracting(ForespørselEntitet::getUuid).containsExactly(nyligEldre, toDagerGammel);
+        assertThat(utenLoepenr).extracting(ForespørselEntitet::getUuid).containsExactly(nyligEldre, akkuratOpprettet);
+    }
+
+    private UUID lagreForespørsel(String orgnr) {
+        return forespørselRepository.lagreForespørsel(LocalDate.now(), Ytelsetype.PLEIEPENGER_SYKT_BARN, "9999999999999", orgnr, "123",
+            ForespørselType.BESTILT_AV_FAGSYSTEM, null, null);
+    }
+
+    private void settOpprettetTid(UUID uuid, LocalDateTime opprettetTid) {
+        getEntityManager().createNativeQuery("UPDATE FORESPOERSEL SET OPPRETTET_TID = :tid WHERE UUID = :uuid")
+            .setParameter("tid", opprettetTid)
+            .setParameter("uuid", uuid)
+            .executeUpdate();
     }
 }

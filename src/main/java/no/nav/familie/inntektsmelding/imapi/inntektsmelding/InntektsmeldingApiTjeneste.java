@@ -24,6 +24,7 @@ import no.nav.familie.inntektsmelding.integrasjoner.person.PersonTjeneste;
 import no.nav.familie.inntektsmelding.koder.InntektsmeldingStatus;
 import no.nav.familie.inntektsmelding.koder.Ytelsetype;
 import no.nav.familie.inntektsmelding.typer.entitet.AktørIdEntitet;
+import no.nav.familie.inntektsmelding.utils.LoepenrSynlighet;
 import no.nav.k9.inntektsmelding.felles.InntektsmeldingStatusDto;
 import no.nav.k9.inntektsmelding.imapi.inntektsmelding.HentInntektsmeldingerRequest;
 import no.nav.k9.inntektsmelding.imapi.inntektsmelding.InntektsmeldingDto;
@@ -77,6 +78,9 @@ public class InntektsmeldingApiTjeneste {
         Ytelsetype ytelsetype = request.ytelseType() != null ? mapYtelsetype(request.ytelseType()) : null;
         final AktørIdEntitet aktørIdFinal = aktørId;
 
+        var brukDatofilter = request.loepenr() == null;
+        var synlighetsgrense = LoepenrSynlighet.synlighetsgrense();
+
         return forespørselBehandlingTjeneste.hentForespørsel(request.forespørselUuid())
             .map(ForespørselEntitet::getInntektsmeldinger)
             .orElse(List.of())
@@ -84,9 +88,9 @@ public class InntektsmeldingApiTjeneste {
             .filter(im -> im.getArbeidsgiverIdent().equals(request.orgnr().orgnr()))
             .filter(im -> aktørIdFinal == null || im.getAktørId().equals(aktørIdFinal))
             .filter(im -> ytelsetype == null || im.getYtelsetype() == ytelsetype)
-            .filter(im -> request.fom() == null || !im.getStartDato().isBefore(request.fom()))
-            .filter(im -> request.tom() == null || !im.getStartDato().isAfter(request.tom()))
-            .filter(im -> request.loepenr() == null || im.getLoepenr() > request.loepenr())
+            .filter(im -> !brukDatofilter || request.fom() == null || !im.getStartDato().isBefore(request.fom()))
+            .filter(im -> !brukDatofilter || request.tom() == null || !im.getStartDato().isAfter(request.tom()))
+            .filter(im -> request.loepenr() == null || (im.getLoepenr() > request.loepenr() && im.getOpprettetTidspunkt().isBefore(synlighetsgrense)))
             .filter(im -> matcherStatus(im.getStatus(), request.status()))
             .map(inntektsmelding -> {
                 var personIdent = personTjeneste.finnPersonIdentForAktørId(inntektsmelding.getAktørId());
