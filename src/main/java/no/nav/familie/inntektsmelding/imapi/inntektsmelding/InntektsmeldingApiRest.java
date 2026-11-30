@@ -93,7 +93,12 @@ public class InntektsmeldingApiRest {
     @Path("/send-inntektsmelding")
     @Tilgangskontrollert
     public SendInntektsmeldingResponse sendInntektsmelding(@NotNull @Valid SendInntektsmeldingRequest request) {
-        tilgang.sjekkAtSystemHarTilgangTilArbeidstaker(new PersonIdent(request.fødselsnummer().fnr()), new OrganisasjonsnummerDto(request.organisasjonsnummer().orgnr()), request.startdato());
+        tilgang.sjekkErSystembruker();
+
+        if (!tilgang.harArbeidsforholdIBedriften(new PersonIdent(request.fødselsnummer().fnr()), new OrganisasjonsnummerDto(request.organisasjonsnummer().orgnr()), request.startdato())) {
+            LOG.info("Avviser inntektsmelding for forespørselUuid {}. Arbeidstaker har ikke arbeidsforhold i bedriften.", request.foresporselUuid());
+            return new SendInntektsmeldingResponse(false, null, manglerArbeidsforhold(request.foresporselUuid().toString()));
+        }
 
         PersonInfo personInfo = personTjeneste.hentPersonFraIdent(new PersonIdent(request.fødselsnummer().fnr()));
 
@@ -111,7 +116,12 @@ public class InntektsmeldingApiRest {
     @Path("/send-refusjonskrav-omsorgspenger")
     @Tilgangskontrollert
     public SendRefusjonOmsorgspengerResponse sendRefusjonskravOmsorgspenger(@NotNull @Valid SendRefusjonOmsorgspengerRequest request) {
-        tilgang.sjekkAtSystemHarTilgangTilArbeidstaker(new PersonIdent(request.fødselsnummer().fnr()), new OrganisasjonsnummerDto(request.organisasjonsnummer().orgnr()), request.startdato());
+        tilgang.sjekkErSystembruker();
+
+        if (!tilgang.harArbeidsforholdIBedriften(new PersonIdent(request.fødselsnummer().fnr()), new OrganisasjonsnummerDto(request.organisasjonsnummer().orgnr()), request.startdato())) {
+            LOG.info("Avviser refusjonskrav for omsorgspenger. Arbeidstaker har ikke arbeidsforhold i bedriften.");
+            return new SendRefusjonOmsorgspengerResponse(false, null, manglerArbeidsforhold(null));
+        }
 
         PersonInfo personInfo = personTjeneste.hentPersonFraIdent(new PersonIdent(request.fødselsnummer().fnr()));
 
@@ -123,6 +133,12 @@ public class InntektsmeldingApiRest {
                     null));
         }
         return mottakTjeneste.mottaInntektsmeldingForOmsorgspengerRefusjon(request, personInfo);
+    }
+
+    private static FeilInfo manglerArbeidsforhold(String referanseId) {
+        return new FeilInfo(FeilkodeDto.MANGLER_ARBEIDSFORHOLD,
+            "Arbeidstaker har ikke et aktivt arbeidsforhold i organisasjonen på startdato",
+            referanseId);
     }
 
 }

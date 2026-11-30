@@ -171,18 +171,20 @@ public class TilgangTjeneste implements Tilgang {
     }
 
     @Override
-    public void sjekkAtSystemHarTilgangTilArbeidstaker(PersonIdent fødselsnummer, OrganisasjonsnummerDto organisasjonsnummer, LocalDate dato) {
-        sjekkErSystembruker();
-        sjekkArbeidsforholdIBedriften(arbeidsforholdTjeneste.hentArbeidsforhold(fødselsnummer, dato, dato), organisasjonsnummer, dato);
+    public boolean harArbeidsforholdIBedriften(PersonIdent fødselsnummer, OrganisasjonsnummerDto organisasjonsnummer, LocalDate dato) {
+        return harAktivtArbeidsforholdIBedriften(arbeidsforholdTjeneste.hentArbeidsforhold(fødselsnummer, dato, dato), organisasjonsnummer, dato);
     }
 
     private static void sjekkArbeidsforholdIBedriften(List<ArbeidsforholdDto> arbeidsforhold, OrganisasjonsnummerDto organisasjonsnummer, LocalDate dato) {
-        var harArbeidsforholdIBedriften = arbeidsforhold.stream()
-            .filter(forhold -> organisasjonsnummer.orgnr().equals(forhold.organisasjonsnummer()))
-            .anyMatch(forhold -> erAktivPåDato(forhold.ansettelsesperiode(), dato));
-        if (!harArbeidsforholdIBedriften) {
+        if (!harAktivtArbeidsforholdIBedriften(arbeidsforhold, organisasjonsnummer, dato)) {
             ikkeTilgang("Arbeidstaker har ikke arbeidsforhold i bedriften.");
         }
+    }
+
+    private static boolean harAktivtArbeidsforholdIBedriften(List<ArbeidsforholdDto> arbeidsforhold, OrganisasjonsnummerDto organisasjonsnummer, LocalDate dato) {
+        return arbeidsforhold.stream()
+            .filter(forhold -> organisasjonsnummer.orgnr().equals(forhold.organisasjonsnummer()))
+            .anyMatch(forhold -> erAktivPåDato(forhold.ansettelsesperiode(), dato));
     }
 
     private static boolean erAktivPåDato(ArbeidsforholdDto.Ansettelsesperiode periode, LocalDate dato) {
