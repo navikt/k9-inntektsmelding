@@ -79,18 +79,29 @@ public class InntektsmeldingApiTjeneste {
         final AktørIdEntitet aktørIdFinal = aktørId;
 
         var brukDatofilter = request.loepenr() == null;
-        var synlighetsgrense = LoepenrSynlighet.synlighetsgrense();
 
-        return forespørselBehandlingTjeneste.hentForespørsel(request.forespørselUuid())
+        var kandidater = forespørselBehandlingTjeneste.hentForespørsel(request.forespørselUuid())
             .map(ForespørselEntitet::getInntektsmeldinger)
             .orElse(List.of())
             .stream()
             .filter(im -> im.getArbeidsgiverIdent().equals(request.orgnr().orgnr()))
             .filter(im -> aktørIdFinal == null || im.getAktørId().equals(aktørIdFinal))
             .filter(im -> ytelsetype == null || im.getYtelsetype() == ytelsetype)
+            .filter(im -> request.loepenr() == null || im.getLoepenr() > request.loepenr())
+            .toList();
+
+        // Øvre grense: første løpenummer som er for ferskt. Rader etter den holdes tilbake, slik at cursoren ikke kan passere den.
+        var synlighetsgrense = LoepenrSynlighet.synlighetsgrense();
+        var førsteFerskeLoepenr = request.loepenr() == null ? Long.MAX_VALUE : kandidater.stream()
+            .filter(im -> !im.getOpprettetTidspunkt().isBefore(synlighetsgrense))
+            .mapToLong(InntektsmeldingEntitet::getLoepenr)
+            .min()
+            .orElse(Long.MAX_VALUE);
+
+        return kandidater.stream()
+            .filter(im -> im.getLoepenr() < førsteFerskeLoepenr)
             .filter(im -> !brukDatofilter || request.fom() == null || !im.getStartDato().isBefore(request.fom()))
             .filter(im -> !brukDatofilter || request.tom() == null || !im.getStartDato().isAfter(request.tom()))
-            .filter(im -> request.loepenr() == null || (im.getLoepenr() > request.loepenr() && im.getOpprettetTidspunkt().isBefore(synlighetsgrense)))
             .filter(im -> matcherStatus(im.getStatus(), request.status()))
             .map(inntektsmelding -> {
                 var personIdent = personTjeneste.finnPersonIdentForAktørId(inntektsmelding.getAktørId());

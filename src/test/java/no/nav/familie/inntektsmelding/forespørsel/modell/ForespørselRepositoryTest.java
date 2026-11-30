@@ -115,6 +115,36 @@ class ForespørselRepositoryTest extends EntityManagerAwareTest {
         assertThat(utenLoepenr).extracting(ForespørselEntitet::getUuid).containsExactly(nyligEldre, akkuratOpprettet);
     }
 
+    @Test
+    void skal_holde_tilbake_rader_etter_første_ferske_loepenr_selv_om_de_er_gamle() {
+        var orgnr = "777777777";
+        var gammel = lagreForespørsel(orgnr);
+        var fersk = lagreForespørsel(orgnr);
+        var gammelMenHøyereLoepenr = lagreForespørsel(orgnr);
+        settOpprettetTid(gammel, LocalDateTime.now().minusMinutes(2));
+        settOpprettetTid(gammelMenHøyereLoepenr, LocalDateTime.now().minusMinutes(1));
+        getEntityManager().clear();
+
+        var fraLoepenr = forespørselRepository.hentForespørsel(gammel).orElseThrow().getLoepenr() - 1;
+        var resultat = forespørselRepository.hentForespørslerFraFilter(orgnr, null, null, null, null, null, fraLoepenr);
+
+        assertThat(resultat).extracting(ForespørselEntitet::getUuid).containsExactly(gammel);
+    }
+
+    @Test
+    void skal_ikke_returnere_noe_når_første_loepenr_etter_cursor_er_ferskt() {
+        var orgnr = "666666666";
+        var fersk = lagreForespørsel(orgnr);
+        var gammelMenHøyereLoepenr = lagreForespørsel(orgnr);
+        settOpprettetTid(gammelMenHøyereLoepenr, LocalDateTime.now().minusMinutes(1));
+        getEntityManager().clear();
+
+        var fraLoepenr = forespørselRepository.hentForespørsel(fersk).orElseThrow().getLoepenr() - 1;
+        var resultat = forespørselRepository.hentForespørslerFraFilter(orgnr, null, null, null, null, null, fraLoepenr);
+
+        assertThat(resultat).isEmpty();
+    }
+
     private UUID lagreForespørsel(String orgnr) {
         return forespørselRepository.lagreForespørsel(LocalDate.now(), Ytelsetype.PLEIEPENGER_SYKT_BARN, "9999999999999", orgnr, "123",
             ForespørselType.BESTILT_AV_FAGSYSTEM, null, null);

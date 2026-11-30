@@ -572,6 +572,49 @@ class InntektsmeldingRepositoryTest extends EntityManagerAwareTest {
         assertThat(utenLoepenr).extracting(InntektsmeldingEntitet::getId).containsExactly(akkuratOpprettet, nyligEldre);
     }
 
+    @Test
+    void skal_holde_tilbake_rader_etter_første_ferske_loepenr_selv_om_de_er_gamle() {
+        // Arrange
+        var forespørselId = forespørselRepository.lagreForespørsel(START_DATO, YTELSETYPE, AKTØR_ID.getAktørId(), ARBEIDSGIVER_IDENT, SAKSNUMMER,
+            ForespørselType.BESTILT_AV_FAGSYSTEM, START_DATO, null);
+        var forespørsel = forespørselRepository.hentForespørsel(forespørselId).orElseThrow();
+
+        var gammel = lagreInntektsmelding(forespørsel, START_DATO, LocalDateTime.now().minusMinutes(2));
+        lagreInntektsmelding(forespørsel, START_DATO, LocalDateTime.now());
+        lagreInntektsmelding(forespørsel, START_DATO, LocalDateTime.now().minusMinutes(1));
+
+        clearHibernateCache();
+
+        var fraLoepenr = inntektsmeldingRepository.hentInntektsmelding(gammel).getLoepenr() - 1;
+
+        // Act
+        var resultat = inntektsmeldingRepository.hentInntektsmeldingerFraFilter(ARBEIDSGIVER_IDENT, null, null, null, null, fraLoepenr);
+
+        // Assert
+        assertThat(resultat).extracting(InntektsmeldingEntitet::getId).containsExactly(gammel);
+    }
+
+    @Test
+    void skal_ikke_returnere_noe_når_første_loepenr_etter_cursor_er_ferskt() {
+        // Arrange
+        var forespørselId = forespørselRepository.lagreForespørsel(START_DATO, YTELSETYPE, AKTØR_ID.getAktørId(), ARBEIDSGIVER_IDENT, SAKSNUMMER,
+            ForespørselType.BESTILT_AV_FAGSYSTEM, START_DATO, null);
+        var forespørsel = forespørselRepository.hentForespørsel(forespørselId).orElseThrow();
+
+        var fersk = lagreInntektsmelding(forespørsel, START_DATO, LocalDateTime.now());
+        lagreInntektsmelding(forespørsel, START_DATO, LocalDateTime.now().minusMinutes(1));
+
+        clearHibernateCache();
+
+        var fraLoepenr = inntektsmeldingRepository.hentInntektsmelding(fersk).getLoepenr() - 1;
+
+        // Act
+        var resultat = inntektsmeldingRepository.hentInntektsmeldingerFraFilter(ARBEIDSGIVER_IDENT, null, null, null, null, fraLoepenr);
+
+        // Assert
+        assertThat(resultat).isEmpty();
+    }
+
     private Long lagreInntektsmelding(ForespørselEntitet forespørsel,
                                       LocalDate startDato,
                                       LocalDateTime opprettetTidspunkt) {

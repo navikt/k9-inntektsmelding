@@ -225,7 +225,23 @@ public class ForespørselRepository {
         if (fraLoepenr != null) {
             // fom/tom ignoreres når løpenummer brukes som cursor, ellers kan rader hoppes over permanent
             predicates.add(cb.greaterThan(root.get("loepenr"), fraLoepenr));
-            predicates.add(cb.lessThan(root.get("opprettetTidspunkt"), LoepenrSynlighet.synlighetsgrense()));
+
+            // Øvre grense: første løpenummer som er for ferskt. Rader etter den holdes tilbake, slik at cursoren ikke kan passere den.
+            var førsteFerske = cq.subquery(Long.class);
+            var subRoot = førsteFerske.from(ForespørselEntitet.class);
+            var subPredicates = new ArrayList<Predicate>();
+            subPredicates.add(cb.equal(subRoot.get("organisasjonsnummer"), orgnr));
+            if (aktørId != null) {
+                subPredicates.add(cb.equal(subRoot.get("aktørId"), aktørId));
+            }
+            if (ytelseType != null) {
+                subPredicates.add(cb.equal(subRoot.get("ytelseType"), ytelseType));
+            }
+            subPredicates.add(cb.greaterThan(subRoot.get("loepenr"), fraLoepenr));
+            subPredicates.add(cb.greaterThanOrEqualTo(subRoot.get("opprettetTidspunkt"), LoepenrSynlighet.synlighetsgrense()));
+            førsteFerske.select(cb.min(subRoot.get("loepenr"))).where(subPredicates.toArray(new Predicate[0]));
+            predicates.add(cb.lessThan(root.get("loepenr"), cb.coalesce(førsteFerske, Long.MAX_VALUE)));
+
             cq.orderBy(cb.asc(root.get("loepenr")));
         } else {
             if (fom != null) {

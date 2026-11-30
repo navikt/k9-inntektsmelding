@@ -79,23 +79,34 @@ public class InntektsmeldingRepository {
                                                                        Long fraLoepenr) {
         // fom/tom ignoreres når løpenummer brukes som cursor, ellers kan rader hoppes over permanent
         var brukDatofilter = fraLoepenr == null;
-        var jpql = new StringBuilder("FROM InntektsmeldingEntitet where arbeidsgiverIdent = :orgnr");
+        var jpql = new StringBuilder("FROM InntektsmeldingEntitet im where im.arbeidsgiverIdent = :orgnr");
         if (aktørId != null) {
-            jpql.append(" and aktørId = :aktørId");
+            jpql.append(" and im.aktørId = :aktørId");
         }
         if (ytelsetype != null) {
-            jpql.append(" and ytelsetype = :ytelsetype");
+            jpql.append(" and im.ytelsetype = :ytelsetype");
         }
         if (brukDatofilter && fom != null) {
-            jpql.append(" and startDato >= :fom");
+            jpql.append(" and im.startDato >= :fom");
         }
         if (brukDatofilter && tom != null) {
-            jpql.append(" and startDato <= :tom");
+            jpql.append(" and im.startDato <= :tom");
         }
         if (fraLoepenr != null) {
-            jpql.append(" and loepenr > :fraLoepenr and opprettetTidspunkt < :synlighetsgrense order by loepenr asc");
+            // Øvre grense: første løpenummer som er for ferskt. Rader etter den holdes tilbake, slik at cursoren ikke kan passere den.
+            jpql.append(" and im.loepenr > :fraLoepenr")
+                .append(" and im.loepenr < coalesce((select min(f.loepenr) from InntektsmeldingEntitet f")
+                .append(" where f.arbeidsgiverIdent = :orgnr");
+            if (aktørId != null) {
+                jpql.append(" and f.aktørId = :aktørId");
+            }
+            if (ytelsetype != null) {
+                jpql.append(" and f.ytelsetype = :ytelsetype");
+            }
+            jpql.append(" and f.loepenr > :fraLoepenr and f.opprettetTidspunkt >= :synlighetsgrense), :ingenGrense)")
+                .append(" order by im.loepenr asc");
         } else {
-            jpql.append(" order by opprettetTidspunkt desc");
+            jpql.append(" order by im.opprettetTidspunkt desc");
         }
 
         var query = entityManager.createQuery(jpql.toString(), InntektsmeldingEntitet.class)
@@ -115,6 +126,7 @@ public class InntektsmeldingRepository {
         if (fraLoepenr != null) {
             query.setParameter("fraLoepenr", fraLoepenr);
             query.setParameter("synlighetsgrense", LoepenrSynlighet.synlighetsgrense());
+            query.setParameter("ingenGrense", Long.MAX_VALUE);
         }
 
         query.setMaxResults(1001);
