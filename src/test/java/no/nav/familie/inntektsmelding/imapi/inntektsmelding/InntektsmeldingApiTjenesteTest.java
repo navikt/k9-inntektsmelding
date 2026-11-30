@@ -83,8 +83,12 @@ class InntektsmeldingApiTjenesteTest extends EntityManagerAwareTest {
             .medArbeidsgiverIdent(ORGNR)
             .medInntektsmeldingType(InntektsmeldingType.ORDINÆR)
             .medForespørsel(forespørselRepository.hentForespørsel(forespørselUuid).orElseThrow())
-            .medOpprettetTidspunkt(opprettetTidspunkt)
             .build();
-        return inntektsmeldingRepository.lagreInntektsmelding(im);
+        var id = inntektsmeldingRepository.lagreInntektsmelding(im);
+        getEntityManager().createNativeQuery("UPDATE INNTEKTSMELDING SET OPPRETTET_TID = :tid WHERE ID = :id")
+            .setParameter("tid", opprettetTidspunkt)
+            .setParameter("id", id)
+            .executeUpdate();
+        return id;
     }
 }
