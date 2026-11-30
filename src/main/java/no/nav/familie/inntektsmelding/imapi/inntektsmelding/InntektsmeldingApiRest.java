@@ -27,6 +27,7 @@ import no.nav.familie.inntektsmelding.integrasjoner.person.PersonTjeneste;
 import no.nav.familie.inntektsmelding.server.auth.api.AutentisertMedAzure;
 import no.nav.familie.inntektsmelding.server.auth.api.Tilgangskontrollert;
 import no.nav.familie.inntektsmelding.server.tilgangsstyring.Tilgang;
+import no.nav.familie.inntektsmelding.typer.dto.OrganisasjonsnummerDto;
 import no.nav.k9.inntektsmelding.felles.FeilInfo;
 import no.nav.k9.inntektsmelding.felles.FeilkodeDto;
 import no.nav.k9.inntektsmelding.imapi.inntektsmelding.HentInntektsmeldingerRequest;
@@ -71,7 +72,7 @@ public class InntektsmeldingApiRest {
     @Path("/hent/{inntektsmeldingUuid}")
     @Tilgangskontrollert
     public Response hentInntektsmelding(@NotNull @Valid @PathParam("inntektsmeldingUuid") UUID inntektsmeldingUuid) {
-        sjekkErSystemkall();
+        tilgang.sjekkErSystembruker();
         Optional<InntektsmeldingDto> im = inntektsmeldingApiTjeneste.hentInntektsmelding(inntektsmeldingUuid);
         if (im.isEmpty()) {
             return Response.status(Response.Status.NOT_FOUND).build();
@@ -83,7 +84,7 @@ public class InntektsmeldingApiRest {
     @Path("/hent/inntektsmeldinger")
     @Tilgangskontrollert
     public Response hentInntektsmeldinger(@NotNull @Valid HentInntektsmeldingerRequest request) {
-        sjekkErSystemkall();
+        tilgang.sjekkErSystembruker();
         List<InntektsmeldingDto> inntektsmeldinger = inntektsmeldingApiTjeneste.hentInntektsmeldinger(request);
         return Response.ok(new HentInntektsmeldingerResponse(inntektsmeldinger)).build();
     }
@@ -92,7 +93,8 @@ public class InntektsmeldingApiRest {
     @Path("/send-inntektsmelding")
     @Tilgangskontrollert
     public SendInntektsmeldingResponse sendInntektsmelding(@NotNull @Valid SendInntektsmeldingRequest request) {
-        sjekkErSystemkall();
+        tilgang.sjekkAtSystemHarTilgangTilArbeidstaker(new PersonIdent(request.fødselsnummer().fnr()), new OrganisasjonsnummerDto(request.organisasjonsnummer().orgnr()), request.startdato());
+
         PersonInfo personInfo = personTjeneste.hentPersonFraIdent(new PersonIdent(request.fødselsnummer().fnr()));
 
         if (personInfo == null || personInfo.aktørId() == null) {
@@ -109,7 +111,8 @@ public class InntektsmeldingApiRest {
     @Path("/send-refusjonskrav-omsorgspenger")
     @Tilgangskontrollert
     public SendRefusjonOmsorgspengerResponse sendRefusjonskravOmsorgspenger(@NotNull @Valid SendRefusjonOmsorgspengerRequest request) {
-        sjekkErSystemkall();
+        tilgang.sjekkAtSystemHarTilgangTilArbeidstaker(new PersonIdent(request.fødselsnummer().fnr()), new OrganisasjonsnummerDto(request.organisasjonsnummer().orgnr()), request.startdato());
+
         PersonInfo personInfo = personTjeneste.hentPersonFraIdent(new PersonIdent(request.fødselsnummer().fnr()));
 
         if (personInfo == null || personInfo.aktørId() == null) {
@@ -122,7 +125,4 @@ public class InntektsmeldingApiRest {
         return mottakTjeneste.mottaInntektsmeldingForOmsorgspengerRefusjon(request, personInfo);
     }
 
-    private void sjekkErSystemkall() {
-        tilgang.sjekkErSystembruker();
-    }
 }

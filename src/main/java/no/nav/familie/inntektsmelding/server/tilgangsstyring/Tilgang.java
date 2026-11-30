@@ -111,6 +111,12 @@ public interface Tilgang {
     void sjekkErSystembruker();
 
     /**
+     * Sjekker at kallet kommer fra en systembruker, og at arbeidstakeren har et aktivt arbeidsforhold
+     * i bedriften på gitt dato i aa-registeret. Bruker ikke borgers Altinn-tilganger.
+     */
+    void sjekkAtSystemHarTilgangTilArbeidstaker(PersonIdent fødselsnummer, OrganisasjonsnummerDto organisasjonsnummer, LocalDate dato);
+
+    /**
      * Sjekker at det er et systembruker eller Nav ansatt med rolle SAKSBEHANDLER som står bak kallet.
      *
      * @throws no.nav.vedtak.exception.ManglerTilgangException om tilgangen ikke er gitt.
