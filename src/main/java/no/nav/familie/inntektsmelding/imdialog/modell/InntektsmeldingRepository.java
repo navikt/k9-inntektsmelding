@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import jakarta.enterprise.context.Dependent;
@@ -76,7 +77,8 @@ public class InntektsmeldingRepository {
                                                                        Ytelsetype ytelsetype,
                                                                        LocalDate fom,
                                                                        LocalDate tom,
-                                                                       Long fraLoepenr) {
+                                                                       Long fraLoepenr,
+                                                                       Set<InntektsmeldingStatus> statuser) {
         // fom/tom ignoreres når løpenummer brukes som cursor, ellers kan rader hoppes over permanent
         var brukDatofilter = fraLoepenr == null;
         var jpql = new StringBuilder("FROM InntektsmeldingEntitet im where im.arbeidsgiverIdent = :orgnr");
@@ -91,6 +93,10 @@ public class InntektsmeldingRepository {
         }
         if (brukDatofilter && tom != null) {
             jpql.append(" and im.startDato <= :tom");
+        }
+        // Filtreres før begrensningen på antall rader, ellers kan en cursor bli stående fast bak rader med annen status
+        if (statuser != null) {
+            jpql.append(" and im.status in :statuser");
         }
         if (fraLoepenr != null) {
             // Øvre grense: første løpenummer som er for ferskt. Rader etter den holdes tilbake, slik at cursoren ikke kan passere den.
@@ -122,6 +128,9 @@ public class InntektsmeldingRepository {
         }
         if (brukDatofilter && tom != null) {
             query.setParameter("tom", tom);
+        }
+        if (statuser != null) {
+            query.setParameter("statuser", statuser);
         }
         if (fraLoepenr != null) {
             query.setParameter("fraLoepenr", fraLoepenr);

@@ -66,6 +66,9 @@ public class InntektsmeldingApiTjeneste {
     }
 
     private List<InntektsmeldingDto> hentInntektsmeldingerForForespørsel(HentInntektsmeldingerRequest request) {
+        // Må beregnes før dataene leses, ellers kan grensen være nyere enn det databasen viste da radene ble lest
+        var synlighetsgrense = LoepenrSynlighet.synlighetsgrense();
+
         AktørIdEntitet aktørId = null;
         if (request.fnr() != null) {
             aktørId = personTjeneste.finnAktørIdForPersonIdent(request.fnr().fnr()).orElse(null);
@@ -79,6 +82,7 @@ public class InntektsmeldingApiTjeneste {
         final AktørIdEntitet aktørIdFinal = aktørId;
 
         var brukDatofilter = request.loepenr() == null;
+        var statuser = tilStatuser(request.status());
 
         var kandidater = forespørselBehandlingTjeneste.hentForespørsel(request.forespørselUuid())
             .map(ForespørselEntitet::getInntektsmeldinger)
@@ -91,7 +95,6 @@ public class InntektsmeldingApiTjeneste {
             .toList();
 
         // Øvre grense: første løpenummer som er for ferskt. Rader etter den holdes tilbake, slik at cursoren ikke kan passere den.
-        var synlighetsgrense = LoepenrSynlighet.synlighetsgrense();
         var førsteFerskeLoepenr = request.loepenr() == null ? Long.MAX_VALUE : kandidater.stream()
             .filter(im -> !im.getOpprettetTidspunkt().isBefore(synlighetsgrense))
             .mapToLong(InntektsmeldingEntitet::getLoepenr)
@@ -102,7 +105,7 @@ public class InntektsmeldingApiTjeneste {
             .filter(im -> im.getLoepenr() < førsteFerskeLoepenr)
             .filter(im -> !brukDatofilter || request.fom() == null || !im.getStartDato().isBefore(request.fom()))
             .filter(im -> !brukDatofilter || request.tom() == null || !im.getStartDato().isAfter(request.tom()))
-            .filter(im -> matcherStatus(im.getStatus(), request.status()))
+            .filter(im -> statuser == null || statuser.contains(im.getStatus()))
             .map(inntektsmelding -> {
                 var personIdent = personTjeneste.finnPersonIdentForAktørId(inntektsmelding.getAktørId());
                 return InntektsmeldingApiMapper.mapFraEntitet(inntektsmelding, personIdent);
@@ -122,13 +125,12 @@ public class InntektsmeldingApiTjeneste {
 
         Ytelsetype ytelsetype = request.ytelseType() != null ? mapYtelsetype(request.ytelseType()) : null;
         List<InntektsmeldingEntitet> inntektsmeldinger = inntektsmeldingRepository.hentInntektsmeldingerFraFilter(
-            request.orgnr().orgnr(), aktørId, ytelsetype, request.fom(), request.tom(), request.loepenr());
+            request.orgnr().orgnr(), aktørId, ytelsetype, request.fom(), request.tom(), request.loepenr(), tilStatuser(request.status()));
 
         Set<AktørIdEntitet> aktørIder = inntektsmeldinger.stream().map(im -> im.getAktørId()).collect(Collectors.toSet());
         Map<AktørIdEntitet, PersonIdent> aktørIdPersonIdentMap = personTjeneste.finnPersonIdentForAktørIdBolk(aktørIder);
 
         return inntektsmeldinger.stream()
-            .filter(im -> matcherStatus(im.getStatus(), request.status()))
             .map(im -> {
                 var personIdent = aktørIdPersonIdentMap.get(im.getAktørId());
                 if (personIdent == null) {
@@ -139,14 +141,14 @@ public class InntektsmeldingApiTjeneste {
             .toList();
     }
 
-    private static boolean matcherStatus(InntektsmeldingStatus entityStatus, InntektsmeldingStatusDto requestedStatus) {
+    private static Set<InntektsmeldingStatus> tilStatuser(InntektsmeldingStatusDto requestedStatus) {
         if (requestedStatus == null) {
-            return true;
+            return null;
         }
         return switch (requestedStatus) {
-            case GODKJENT -> entityStatus == InntektsmeldingStatus.GODKJENT;
-            case MOTTATT -> entityStatus == InntektsmeldingStatus.VENTER_VURDERING || entityStatus == InntektsmeldingStatus.UTDATERT;
-            case AVVIST -> entityStatus == InntektsmeldingStatus.AVVIST;
+            case GODKJENT -> Set.of(InntektsmeldingStatus.GODKJENT);
+            case MOTTATT -> Set.of(InntektsmeldingStatus.VENTER_VURDERING, InntektsmeldingStatus.UTDATERT);
+            case AVVIST -> Set.of(InntektsmeldingStatus.AVVIST);
         };
     }
 }

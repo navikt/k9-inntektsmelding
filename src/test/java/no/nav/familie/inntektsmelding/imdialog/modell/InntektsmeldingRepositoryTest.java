@@ -563,9 +563,9 @@ class InntektsmeldingRepositoryTest extends EntityManagerAwareTest {
 
         // Act
         var medLoepenr = inntektsmeldingRepository.hentInntektsmeldingerFraFilter(ARBEIDSGIVER_IDENT, null, null, START_DATO, START_DATO,
-            fraLoepenr);
+            fraLoepenr, null);
         var utenLoepenr = inntektsmeldingRepository.hentInntektsmeldingerFraFilter(ARBEIDSGIVER_IDENT, null, null, START_DATO, START_DATO,
-            null);
+            null, null);
 
         // Assert
         assertThat(medLoepenr).extracting(InntektsmeldingEntitet::getId).containsExactly(nyligEldre, gammelStartdato);
@@ -588,7 +588,7 @@ class InntektsmeldingRepositoryTest extends EntityManagerAwareTest {
         var fraLoepenr = inntektsmeldingRepository.hentInntektsmelding(gammel).getLoepenr() - 1;
 
         // Act
-        var resultat = inntektsmeldingRepository.hentInntektsmeldingerFraFilter(ARBEIDSGIVER_IDENT, null, null, null, null, fraLoepenr);
+        var resultat = inntektsmeldingRepository.hentInntektsmeldingerFraFilter(ARBEIDSGIVER_IDENT, null, null, null, null, fraLoepenr, null);
 
         // Assert
         assertThat(resultat).extracting(InntektsmeldingEntitet::getId).containsExactly(gammel);
@@ -609,7 +609,7 @@ class InntektsmeldingRepositoryTest extends EntityManagerAwareTest {
         var fraLoepenr = inntektsmeldingRepository.hentInntektsmelding(fersk).getLoepenr() - 1;
 
         // Act
-        var resultat = inntektsmeldingRepository.hentInntektsmeldingerFraFilter(ARBEIDSGIVER_IDENT, null, null, null, null, fraLoepenr);
+        var resultat = inntektsmeldingRepository.hentInntektsmeldingerFraFilter(ARBEIDSGIVER_IDENT, null, null, null, null, fraLoepenr, null);
 
         // Assert
         assertThat(resultat).isEmpty();
