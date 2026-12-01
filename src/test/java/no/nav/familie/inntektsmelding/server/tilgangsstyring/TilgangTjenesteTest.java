@@ -14,20 +14,15 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import no.nav.familie.inntektsmelding.integrasjoner.aareg.ArbeidsforholdDto;
-import no.nav.familie.inntektsmelding.integrasjoner.aareg.ArbeidsforholdTjeneste;
 import no.nav.familie.inntektsmelding.integrasjoner.aareg.ArbeidstakerTjeneste;
 import no.nav.familie.inntektsmelding.integrasjoner.altinn.AltinnTilgangTjeneste;
 import no.nav.familie.inntektsmelding.integrasjoner.inntektskomponent.InntektTjeneste;
@@ -76,9 +71,6 @@ class TilgangTjenesteTest {
     private ArbeidstakerTjeneste arbeidstakerTjeneste;
 
     @Mock
-    private ArbeidsforholdTjeneste arbeidsforholdTjeneste;
-
-    @Mock
     private InntektTjeneste inntektTjeneste;
 
     @Mock
@@ -86,8 +78,7 @@ class TilgangTjenesteTest {
 
     @BeforeEach
     void setUp() {
-        tilgangTjeneste = new TilgangTjeneste(pipTjeneste, altinnTilgangTjeneste, sifAbacPdpKlient, arbeidstakerTjeneste,
-            arbeidsforholdTjeneste, inntektTjeneste, personTjeneste);
+        tilgangTjeneste = new TilgangTjeneste(pipTjeneste, altinnTilgangTjeneste, sifAbacPdpKlient, arbeidstakerTjeneste, inntektTjeneste, personTjeneste);
     }
 
     @AfterEach
@@ -430,42 +421,6 @@ class TilgangTjenesteTest {
     void test_sjekk_om_systembruker_kall_ok() {
         KontekstHolder.setKontekst(fakeRequestKontekts(IdentType.Systemressurs));
         assertDoesNotThrow(() -> tilgangTjeneste.sjekkErSystembruker());
-    }
-
-    @ParameterizedTest
-    @MethodSource("aktiveAnsettelsesperioder")
-    void har_arbeidsforhold_i_bedriften_når_arbeidsforholdet_er_aktivt_uten_altinn(ArbeidsforholdDto.Ansettelsesperiode periode) {
-        when(arbeidsforholdTjeneste.hentArbeidsforhold(FNR, DATO, DATO))
-            .thenReturn(List.of(new ArbeidsforholdDto(ORGNR.orgnr(), periode)));
-
-        assertThat(tilgangTjeneste.harArbeidsforholdIBedriften(FNR, ORGNR, DATO)).isTrue();
-
-        verifyNoInteractions(altinnTilgangTjeneste, arbeidstakerTjeneste);
-    }
-
-    private static Stream<ArbeidsforholdDto.Ansettelsesperiode> aktiveAnsettelsesperioder() {
-        return Stream.of(
-            new ArbeidsforholdDto.Ansettelsesperiode(DATO, null),
-            new ArbeidsforholdDto.Ansettelsesperiode(DATO.minusYears(1), DATO),
-            new ArbeidsforholdDto.Ansettelsesperiode(DATO, DATO));
-    }
-
-    @ParameterizedTest
-    @MethodSource("arbeidsforholdUtenTilgang")
-    void har_ikke_arbeidsforhold_i_bedriften_uten_aktivt_arbeidsforhold(List<ArbeidsforholdDto> arbeidsforhold) {
-        when(arbeidsforholdTjeneste.hentArbeidsforhold(FNR, DATO, DATO)).thenReturn(arbeidsforhold);
-
-        assertThat(tilgangTjeneste.harArbeidsforholdIBedriften(FNR, ORGNR, DATO)).isFalse();
-    }
-
-    private static Stream<Arguments> arbeidsforholdUtenTilgang() {
-        return Stream.of(
-            Arguments.of(List.of()),
-            Arguments.of(List.of(new ArbeidsforholdDto("987654321", new ArbeidsforholdDto.Ansettelsesperiode(DATO, null)))),
-            Arguments.of(List.of(new ArbeidsforholdDto(ORGNR.orgnr(), new ArbeidsforholdDto.Ansettelsesperiode(DATO.minusYears(1), DATO.minusDays(1))))),
-            Arguments.of(List.of(new ArbeidsforholdDto(ORGNR.orgnr(), new ArbeidsforholdDto.Ansettelsesperiode(DATO.plusDays(1), null)))),
-            Arguments.of(List.of(new ArbeidsforholdDto(ORGNR.orgnr(), null))),
-            Arguments.of(List.of(new ArbeidsforholdDto(ORGNR.orgnr(), new ArbeidsforholdDto.Ansettelsesperiode(null, null)))));
     }
 
     private static PersonInfo lagPersonInfo() {

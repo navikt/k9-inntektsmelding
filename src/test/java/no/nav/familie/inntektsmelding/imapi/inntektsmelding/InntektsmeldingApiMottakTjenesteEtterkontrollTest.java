@@ -29,6 +29,7 @@ import no.nav.familie.inntektsmelding.imdialog.modell.InntektsmeldingRepository;
 import no.nav.familie.inntektsmelding.imdialog.modell.KontaktpersonEntitet;
 import no.nav.familie.inntektsmelding.imdialog.task.SendTilJoarkTask;
 import no.nav.familie.inntektsmelding.imdialog.tjenester.InntektsmeldingTjeneste;
+import no.nav.familie.inntektsmelding.integrasjoner.aareg.ArbeidsforholdTjeneste;
 import no.nav.familie.inntektsmelding.integrasjoner.inntektskomponent.InntektTjeneste;
 import no.nav.familie.inntektsmelding.integrasjoner.inntektskomponent.Inntektsopplysninger;
 import no.nav.familie.inntektsmelding.integrasjoner.person.PersonTjeneste;
@@ -66,6 +67,8 @@ class InntektsmeldingApiMottakTjenesteEtterkontrollTest {
     private InntektsmeldingTjeneste inntektsmeldingTjeneste;
     @Mock
     private PersonTjeneste personTjeneste;
+    @Mock
+    private ArbeidsforholdTjeneste arbeidsforholdTjeneste;
 
     private InntektsmeldingApiMottakTjeneste tjeneste;
     private ForespørselEntitet forespørsel;
@@ -74,7 +77,8 @@ class InntektsmeldingApiMottakTjenesteEtterkontrollTest {
     @BeforeEach
     void setUp() {
         tjeneste = new InntektsmeldingApiMottakTjeneste(
-            forespørselBehandlingTjeneste, inntektsmeldingRepository, prosessTaskTjeneste, inntektTjeneste, inntektsmeldingTjeneste, personTjeneste);
+            forespørselBehandlingTjeneste, inntektsmeldingRepository, prosessTaskTjeneste, inntektTjeneste, inntektsmeldingTjeneste, personTjeneste,
+            arbeidsforholdTjeneste);
         forespørsel = ForespørselEntitet.builder()
             .medOrganisasjonsnummer(ORGNR)
             .medSkjæringstidspunkt(STARTDATO)
