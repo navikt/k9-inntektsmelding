@@ -15,8 +15,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import no.nav.familie.inntektsmelding.integrasjoner.aareg.AaregRestKlient;
 import no.nav.familie.inntektsmelding.integrasjoner.aareg.ArbeidsforholdTjeneste;
+import no.nav.familie.inntektsmelding.integrasjoner.aareg.dto.AnsettelsesperiodeDto;
 import no.nav.familie.inntektsmelding.integrasjoner.aareg.dto.ArbeidsforholdDto;
 import no.nav.familie.inntektsmelding.integrasjoner.aareg.dto.OpplysningspliktigArbeidsgiverDto;
+import no.nav.familie.inntektsmelding.integrasjoner.aareg.dto.PeriodeDto;
 import no.nav.familie.inntektsmelding.integrasjoner.person.PersonIdent;
 
 @ExtendWith(MockitoExtension.class)
@@ -131,5 +133,43 @@ class ArbeidsforholdTjenesteTest {
 
         assertThat(resultat.getFirst().organisasjonsnummer()).isEqualTo("000000001");
         assertThat(resultat.get(1).organisasjonsnummer()).isEqualTo("000000002");
+    }
+
+    @Test
+    void skalHaAktivtArbeidsforholdNårArbeidsforholdIBedriftenErAktivtPåDato() {
+        var dato = LocalDate.of(2024, 6, 1);
+        when(aaregRestKlient.finnArbeidsforholdForArbeidstaker(PERSON_IDENT.getIdent(), dato, dato))
+            .thenReturn(List.of(lagArbeidsforhold("999999999", dato.minusYears(1), null)));
+
+        assertThat(arbeidsforholdTjeneste.harAktivtArbeidsforhold(PERSON_IDENT, "999999999", dato)).isTrue();
+    }
+
+    @Test
+    void skalIkkeHaAktivtArbeidsforholdNårArbeidsforholdetErIAnnenBedrift() {
+        var dato = LocalDate.of(2024, 6, 1);
+        when(aaregRestKlient.finnArbeidsforholdForArbeidstaker(PERSON_IDENT.getIdent(), dato, dato))
+            .thenReturn(List.of(lagArbeidsforhold("888888888", dato.minusYears(1), null)));
+
+        assertThat(arbeidsforholdTjeneste.harAktivtArbeidsforhold(PERSON_IDENT, "999999999", dato)).isFalse();
+    }
+
+    @Test
+    void skalIkkeHaAktivtArbeidsforholdNårAaregIkkeHarArbeidsforhold() {
+        var dato = LocalDate.of(2024, 6, 1);
+        when(aaregRestKlient.finnArbeidsforholdForArbeidstaker(PERSON_IDENT.getIdent(), dato, dato)).thenReturn(null);
+
+        assertThat(arbeidsforholdTjeneste.harAktivtArbeidsforhold(PERSON_IDENT, "999999999", dato)).isFalse();
+    }
+
+    private static ArbeidsforholdDto lagArbeidsforhold(String orgnr, LocalDate fom, LocalDate tom) {
+        return new ArbeidsforholdDto(
+            "id",
+            1L,
+            new OpplysningspliktigArbeidsgiverDto(OpplysningspliktigArbeidsgiverDto.Type.ORGANISASJON, orgnr, null, "Arbeidsgiver AS"),
+            new AnsettelsesperiodeDto(new PeriodeDto(fom, tom)),
+            null,
+            null,
+            "type"
+        );
     }
 }

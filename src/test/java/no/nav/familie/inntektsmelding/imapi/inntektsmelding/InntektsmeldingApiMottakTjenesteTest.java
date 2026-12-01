@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
@@ -37,6 +38,7 @@ import no.nav.familie.inntektsmelding.imdialog.modell.PeriodeEntitet;
 import no.nav.familie.inntektsmelding.imdialog.task.KontrollerInntektsmeldingEtterNedetidTask;
 import no.nav.familie.inntektsmelding.imdialog.task.SendTilJoarkTask;
 import no.nav.familie.inntektsmelding.imdialog.tjenester.InntektsmeldingTjeneste;
+import no.nav.familie.inntektsmelding.integrasjoner.aareg.ArbeidsforholdTjeneste;
 import no.nav.familie.inntektsmelding.integrasjoner.inntektskomponent.InntektTjeneste;
 import no.nav.familie.inntektsmelding.integrasjoner.inntektskomponent.Inntektsopplysninger;
 import no.nav.familie.inntektsmelding.integrasjoner.person.PersonIdent;
@@ -87,13 +89,43 @@ class InntektsmeldingApiMottakTjenesteTest {
     private InntektsmeldingTjeneste inntektsmeldingTjeneste;
     @Mock
     private PersonTjeneste personTjeneste;
+    @Mock
+    private ArbeidsforholdTjeneste arbeidsforholdTjeneste;
 
     private InntektsmeldingApiMottakTjeneste tjeneste;
 
     @BeforeEach
     void setUp() {
         tjeneste = new InntektsmeldingApiMottakTjeneste(
-            forespørselBehandlingTjeneste, inntektsmeldingRepository, prosessTaskTjeneste, inntektTjeneste, inntektsmeldingTjeneste, personTjeneste);
+            forespørselBehandlingTjeneste, inntektsmeldingRepository, prosessTaskTjeneste, inntektTjeneste, inntektsmeldingTjeneste, personTjeneste,
+            arbeidsforholdTjeneste);
+        lenient().when(arbeidsforholdTjeneste.harAktivtArbeidsforhold(new PersonIdent(FNR), ORGNR, STARTDATO)).thenReturn(true);
+    }
+
+    @Test
+    void inntektsmelding_uten_aktivt_arbeidsforhold_i_bedriften_avvises() {
+        when(arbeidsforholdTjeneste.harAktivtArbeidsforhold(new PersonIdent(FNR), ORGNR, STARTDATO)).thenReturn(false);
+
+        var response = tjeneste.mottaInntektsmelding(lagRequest(), PERSON_INFO);
+
+        assertThat(response.success()).isFalse();
+        assertThat(response.inntektsmeldingUuid()).isNull();
+        assertThat(response.feilinformasjon().feilkode()).isEqualTo(FeilkodeDto.MANGLER_ARBEIDSFORHOLD);
+        assertThat(response.feilinformasjon().referanseId()).isEqualTo(FORESPORSEL_UUID.toString());
+        verifyNoInteractions(forespørselBehandlingTjeneste, inntektTjeneste, inntektsmeldingRepository, prosessTaskTjeneste);
+    }
+
+    @Test
+    void refusjonskrav_uten_aktivt_arbeidsforhold_i_bedriften_avvises() {
+        when(arbeidsforholdTjeneste.harAktivtArbeidsforhold(new PersonIdent(FNR), ORGNR, STARTDATO)).thenReturn(false);
+
+        var response = tjeneste.mottaInntektsmeldingForOmsorgspengerRefusjon(lagRefusjonOmsorgspengerRequest(), PERSON_INFO);
+
+        assertThat(response.success()).isFalse();
+        assertThat(response.inntektsmeldingUuid()).isNull();
+        assertThat(response.feilinformasjon().feilkode()).isEqualTo(FeilkodeDto.MANGLER_ARBEIDSFORHOLD);
+        assertThat(response.feilinformasjon().referanseId()).isNull();
+        verifyNoInteractions(forespørselBehandlingTjeneste, inntektTjeneste, inntektsmeldingRepository, prosessTaskTjeneste);
     }
 
     @Test

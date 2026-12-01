@@ -36,6 +36,11 @@ public class ArbeidsforholdTjeneste {
             .anyMatch(af -> af.ansettelsesperiode().fom().isBefore(førsteDagIBeregningsperiode));
     }
 
+    public boolean harAktivtArbeidsforhold(PersonIdent ident, String orgnr, LocalDate dato) {
+        return hentArbeidsforhold(ident, dato, dato).stream()
+            .anyMatch(af -> af.erAktivIBedriftPåDato(orgnr, dato));
+    }
+
     public List<ArbeidsforholdDto> hentArbeidsforhold(PersonIdent ident, LocalDate fom, LocalDate tom) {
         var aaregInfo = aaregRestKlient.finnArbeidsforholdForArbeidstaker(ident.getIdent(), fom, tom);
         if (aaregInfo == null) {
