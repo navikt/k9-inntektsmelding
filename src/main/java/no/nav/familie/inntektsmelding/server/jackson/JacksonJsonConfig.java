@@ -8,22 +8,21 @@ import jakarta.ws.rs.ext.Provider;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.MapperFeature;
-import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.cfg.DateTimeFeature;
 import tools.jackson.databind.cfg.EnumFeature;
 import tools.jackson.databind.introspect.DefaultAccessorNamingStrategy;
 import tools.jackson.databind.json.JsonMapper;
 
 @Provider
-public class JacksonJsonConfig implements ContextResolver<ObjectMapper> {
+public class JacksonJsonConfig implements ContextResolver<JsonMapper> {
 
-    private final ObjectMapper objectMapper;
+    private final JsonMapper objectMapper;
 
     public JacksonJsonConfig() {
         objectMapper = createObjectMapper();
     }
 
-    private static ObjectMapper createObjectMapper() {
+    private static JsonMapper createObjectMapper() {
         return JsonMapper.builder()
             .defaultTimeZone(TimeZone.getTimeZone("Europe/Oslo"))
             .enable(EnumFeature.READ_UNKNOWN_ENUM_VALUES_USING_DEFAULT_VALUE)
@@ -40,7 +39,7 @@ public class JacksonJsonConfig implements ContextResolver<ObjectMapper> {
     }
 
     @Override
-    public ObjectMapper getContext(Class<?> type) {
+    public JsonMapper getContext(Class<?> type) {
         return objectMapper;
     }
 

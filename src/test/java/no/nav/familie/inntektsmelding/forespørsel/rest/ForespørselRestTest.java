@@ -30,6 +30,7 @@ import no.nav.familie.inntektsmelding.koder.ForespørselStatus;
 import no.nav.familie.inntektsmelding.koder.ForespørselType;
 import no.nav.familie.inntektsmelding.koder.Ytelsetype;
 import no.nav.familie.inntektsmelding.server.audit.SporingsloggTjeneste;
+import no.nav.familie.inntektsmelding.server.jackson.JacksonJsonConfig;
 import no.nav.familie.inntektsmelding.server.tilgangsstyring.Tilgang;
 import no.nav.familie.inntektsmelding.typer.dto.AktørIdDto;
 import no.nav.familie.inntektsmelding.typer.dto.ForespørselAksjon;
@@ -38,7 +39,6 @@ import no.nav.familie.inntektsmelding.typer.dto.OrganisasjonsnummerDto;
 import no.nav.familie.inntektsmelding.typer.dto.PeriodeDto;
 import no.nav.familie.inntektsmelding.typer.dto.SaksnummerDto;
 import no.nav.familie.inntektsmelding.typer.dto.YtelseTypeDto;
-import no.nav.vedtak.mapper.json.DefaultJsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 class ForespørselRestTest {
@@ -215,8 +215,9 @@ class ForespørselRestTest {
         var dto = new ForespørselResponse(UUID.randomUUID(), expectedOrg, expectedSkjæringstidspunkt, expectedBruker,
             YtelseTypeDto.OMSORGSPENGER, ForespørselStatus.UNDER_BEHANDLING, expectedEtterspurtePerioder);
 
-        var ser = DefaultJsonMapper.toJson(dto);
-        var des = DefaultJsonMapper.fromJson(ser, ForespørselResponse.class);
+        var mapper = new JacksonJsonConfig().getContext(ForespørselResponse.class);
+        var ser = mapper.writeValueAsString(dto);
+        var des = mapper.readValue(ser, ForespørselResponse.class);
 
 
         assertThat(ser).contains(expectedOrg.orgnr(), expectedBruker.id(), expectedSkjæringstidspunkt.toString());
