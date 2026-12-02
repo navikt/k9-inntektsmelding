@@ -38,7 +38,7 @@ public class ArbeidsforholdTjeneste {
 
     public boolean harAktivtArbeidsforhold(PersonIdent ident, String orgnr, LocalDate dato) {
         return hentArbeidsforhold(ident, dato, dato).stream()
-            .anyMatch(af -> af.erAktivIBedriftPåDato(orgnr, dato));
+            .anyMatch(arbeidsforhold -> arbeidsforhold.erAktivIBedriftPåDato(orgnr, dato));
     }
 
     public List<ArbeidsforholdDto> hentArbeidsforhold(PersonIdent ident, LocalDate fom, LocalDate tom) {
