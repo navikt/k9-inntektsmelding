@@ -20,6 +20,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -111,6 +113,25 @@ class InntektsmeldingApiMottakTjenesteTest {
     void forespørsel_med_status_utgått_returnerer_feil() {
         var forespørsel = lagForespørsel();
         forespørsel.setStatus(ForespørselStatus.UTGÅTT);
+        when(forespørselBehandlingTjeneste.hentForespørsel(FORESPORSEL_UUID)).thenReturn(Optional.of(forespørsel));
+
+        var response = tjeneste.mottaInntektsmelding(lagRequest(), PERSON_INFO);
+
+        assertThat(response.success()).isFalse();
+        assertThat(response.feilinformasjon().feilkode()).isEqualTo(FeilkodeDto.UGYLDIG_FORESPOERSEL);
+        verifyNoInteractions(inntektTjeneste, inntektsmeldingRepository, prosessTaskTjeneste);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ForespørselType.class, names = {"ARBEIDSGIVERINITIERT_NYANSATT", "ARBEIDSGIVERINITIERT_UREGISTRERT"})
+    void arbeidsgiverinitiert_forespørsel_returnerer_feil(ForespørselType forespørselType) {
+        var forespørsel = ForespørselEntitet.builder()
+            .medOrganisasjonsnummer(ORGNR)
+            .medSkjæringstidspunkt(STARTDATO)
+            .medAktørId(AKTØR_ID)
+            .medYtelseType(Ytelsetype.PLEIEPENGER_SYKT_BARN)
+            .medForespørselType(forespørselType)
+            .build();
         when(forespørselBehandlingTjeneste.hentForespørsel(FORESPORSEL_UUID)).thenReturn(Optional.of(forespørsel));
 
         var response = tjeneste.mottaInntektsmelding(lagRequest(), PERSON_INFO);

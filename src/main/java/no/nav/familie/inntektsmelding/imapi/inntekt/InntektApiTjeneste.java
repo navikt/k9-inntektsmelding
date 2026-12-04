@@ -49,6 +49,10 @@ public class InntektApiTjeneste {
             LOG.info("Forespørsel med uuid {} finnes ikke, returnerer ikke funnet", forespørselUuid);
             return Optional.empty();
         }
+        if (forespørsel.getForespørselType().erArbeidsgiverinitiert()) {
+            LOG.info("Forespørsel med uuid {} er arbeidsgiverinitiert og eksponeres ikke, returnerer ikke funnet", forespørselUuid);
+            return Optional.empty();
+        }
 
         PersonInfo personinfo = personTjeneste.hentPersonInfoFraAktørId(forespørsel.getAktørId());
         Inntektsopplysninger inntektsopplysninger = inntektTjeneste.hentInntekt(personinfo,

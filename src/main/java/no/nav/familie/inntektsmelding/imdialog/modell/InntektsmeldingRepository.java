@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import jakarta.enterprise.context.Dependent;
@@ -76,6 +77,17 @@ public class InntektsmeldingRepository {
                                                                        LocalDate fom,
                                                                        LocalDate tom,
                                                                        Long fraLoepenr) {
+        return hentInntektsmeldingerFraFilter(orgnr, aktørId, ytelsetype, fom, tom, fraLoepenr, Set.of());
+    }
+
+    public List<InntektsmeldingEntitet> hentInntektsmeldingerFraFilter(String orgnr,
+                                                                       AktørIdEntitet aktørId,
+                                                                       Ytelsetype ytelsetype,
+                                                                       LocalDate fom,
+                                                                       LocalDate tom,
+                                                                       Long fraLoepenr,
+                                                                       Set<ForespørselType> ekskluderteForespørselTyper) {
+        var ekskluderTyper = ekskluderteForespørselTyper != null && !ekskluderteForespørselTyper.isEmpty();
         var jpql = new StringBuilder("FROM InntektsmeldingEntitet where arbeidsgiverIdent = :orgnr");
         if (aktørId != null) {
             jpql.append(" and aktørId = :aktørId");
@@ -91,6 +103,9 @@ public class InntektsmeldingRepository {
         }
         if (fraLoepenr != null) {
             jpql.append(" and loepenr > :fraLoepenr");
+        }
+        if (ekskluderTyper) {
+            jpql.append(" and forespørsel.forespørselType not in :ekskluderteForespørselTyper");
         }
         jpql.append(" order by opprettetTidspunkt desc");
 
@@ -110,6 +125,9 @@ public class InntektsmeldingRepository {
         }
         if (fraLoepenr != null) {
             query.setParameter("fraLoepenr", fraLoepenr);
+        }
+        if (ekskluderTyper) {
+            query.setParameter("ekskluderteForespørselTyper", ekskluderteForespørselTyper);
         }
 
         query.setMaxResults(1001);

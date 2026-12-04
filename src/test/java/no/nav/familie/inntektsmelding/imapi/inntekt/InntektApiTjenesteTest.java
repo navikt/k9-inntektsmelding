@@ -1,6 +1,7 @@
 package no.nav.familie.inntektsmelding.imapi.inntekt;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
@@ -13,6 +14,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -58,6 +61,25 @@ class InntektApiTjenesteTest {
         var resultat = inntektApiTjeneste.hentInntektDto(forespørselUuid);
 
         assertThat(resultat).isEmpty();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ForespørselType.class, names = {"ARBEIDSGIVERINITIERT_NYANSATT", "ARBEIDSGIVERINITIERT_UREGISTRERT"})
+    void skal_returnere_tomt_resultat_når_forespørsel_er_arbeidsgiverinitiert(ForespørselType forespørselType) {
+        var forespørselUuid = UUID.randomUUID();
+        var forespørsel = ForespørselEntitet.builder()
+            .medOrganisasjonsnummer(ORGNR)
+            .medSkjæringstidspunkt(STARTDATO)
+            .medAktørId(AKTØR_ID)
+            .medYtelseType(Ytelsetype.PLEIEPENGER_SYKT_BARN)
+            .medForespørselType(forespørselType)
+            .build();
+        when(forespørselBehandlingTjeneste.hentForespørsel(forespørselUuid)).thenReturn(Optional.of(forespørsel));
+
+        var resultat = inntektApiTjeneste.hentInntektDto(forespørselUuid);
+
+        assertThat(resultat).isEmpty();
+        verifyNoInteractions(personTjeneste, inntektTjeneste);
     }
 
     @Test
