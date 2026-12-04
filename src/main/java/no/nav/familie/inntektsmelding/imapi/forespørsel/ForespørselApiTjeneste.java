@@ -58,9 +58,13 @@ public class ForespørselApiTjeneste {
                                                           LocalDate fom,
                                                           LocalDate tom,
                                                           Long fraLoepenr) {
-        AktørIdEntitet aktørId = fnrDto != null
-                      ? personTjeneste.finnAktørIdForPersonIdent(fnrDto.fnr()).orElse(null)
-                      : null;
+        AktørIdEntitet aktørId = null;
+        if (fnrDto != null) {
+            aktørId = personTjeneste.finnAktørIdForPersonIdent(fnrDto.fnr()).orElse(null);
+            if (aktørId == null) {
+                return List.of();
+            }
+        }
         ForespørselStatus status = statusDto != null ? mapForespørselStatus(statusDto) : null;
         Ytelsetype ytelsetype = ytelseTypeDto != null ? mapYtelsetype(ytelseTypeDto) : null;
 

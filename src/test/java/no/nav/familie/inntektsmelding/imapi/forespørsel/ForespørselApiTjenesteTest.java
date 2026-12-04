@@ -1,6 +1,7 @@
 package no.nav.familie.inntektsmelding.imapi.forespørsel;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
@@ -24,6 +25,7 @@ import no.nav.familie.inntektsmelding.koder.ForespørselType;
 import no.nav.familie.inntektsmelding.koder.Ytelsetype;
 import no.nav.familie.inntektsmelding.typer.dto.ArbeidsgiverDto;
 import no.nav.familie.inntektsmelding.typer.entitet.AktørIdEntitet;
+import no.nav.k9.inntektsmelding.felles.FødselsnummerDto;
 
 @ExtendWith(MockitoExtension.class)
 class ForespørselApiTjenesteTest {
@@ -85,5 +87,17 @@ class ForespørselApiTjenesteTest {
         assertThat(dtoer).hasSize(1);
         assertThat(dtoer.getFirst().fødselsnummer().fnr()).isEqualTo(fnr.getIdent());
         assertThat(dtoer.getFirst().orgnummer().orgnr()).isEqualTo(orgnr);
+    }
+
+    @Test
+    void skal_returnere_tom_liste_når_fnr_ikke_finnes() {
+        var arbeidsgiverDto = new ArbeidsgiverDto("999999999");
+        var fnrDto = new FødselsnummerDto("11111111111");
+        when(personTjeneste.finnAktørIdForPersonIdent(fnrDto.fnr())).thenReturn(Optional.empty());
+
+        var dtoer = forespørselApiTjeneste.hentForespørslerFraFilter(arbeidsgiverDto, fnrDto, null, null, null, null, null);
+
+        assertThat(dtoer).isEmpty();
+        verifyNoInteractions(forespørselBehandlingTjeneste);
     }
 }
