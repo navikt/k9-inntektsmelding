@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import jakarta.enterprise.context.Dependent;
@@ -205,7 +206,8 @@ public class ForespørselRepository {
                                                               Ytelsetype ytelseType,
                                                               LocalDate fom,
                                                               LocalDate tom,
-                                                              Long fraLoepenr) {
+                                                              Long fraLoepenr,
+                                                              Set<ForespørselType> ekskluderteTyper) {
         var cb = entityManager.getCriteriaBuilder();
         var cq = cb.createQuery(ForespørselEntitet.class);
         var root = cq.from(ForespørselEntitet.class);
@@ -229,6 +231,9 @@ public class ForespørselRepository {
         }
         if (fraLoepenr != null) {
             predicates.add(cb.greaterThan(root.get("loepenr"), fraLoepenr));
+        }
+        if (ekskluderteTyper != null && !ekskluderteTyper.isEmpty()) {
+            predicates.add(cb.not(root.get("forespørselType").in(ekskluderteTyper)));
         }
         cq.where(predicates.toArray(new Predicate[0]));
         cq.orderBy(cb.asc(root.get("opprettetTidspunkt")));

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -91,5 +92,23 @@ class ForespørselRepositoryTest extends EntityManagerAwareTest {
         assertThat(hentet.getEtterspurtePerioder()).hasSize(1);
         assertThat(hentet.getEtterspurtePerioder().get(0).fom()).isEqualTo(etterspurtPeriode.fom());
         assertThat(hentet.getEtterspurtePerioder().get(0).tom()).isEqualTo(etterspurtPeriode.tom());
+    }
+
+    @Test
+    void skal_ekskludere_forespørselstyper_ved_henting_fra_filter() {
+        var orgnr = "888888888";
+        var fagsystem = forespørselRepository.lagreForespørsel(LocalDate.now(), Ytelsetype.PLEIEPENGER_SYKT_BARN,
+            "9999999999999", orgnr, "123", ForespørselType.BESTILT_AV_FAGSYSTEM, null, null);
+        forespørselRepository.lagreForespørsel(LocalDate.now(), Ytelsetype.PLEIEPENGER_SYKT_BARN,
+            "9999999999999", orgnr, null, ForespørselType.ARBEIDSGIVERINITIERT_NYANSATT, null, null);
+        forespørselRepository.lagreForespørsel(LocalDate.now(), Ytelsetype.PLEIEPENGER_SYKT_BARN,
+            "9999999999999", orgnr, null, ForespørselType.ARBEIDSGIVERINITIERT_UREGISTRERT, null, null);
+
+        var alle = forespørselRepository.hentForespørslerFraFilter(orgnr, null, null, null, null, null, null, Set.of());
+        var filtrert = forespørselRepository.hentForespørslerFraFilter(orgnr, null, null, null, null, null, null,
+            ForespørselType.ARBEIDSGIVERINITIERTE);
+
+        assertThat(alle).hasSize(3);
+        assertThat(filtrert).extracting(ForespørselEntitet::getUuid).containsExactly(fagsystem);
     }
 }

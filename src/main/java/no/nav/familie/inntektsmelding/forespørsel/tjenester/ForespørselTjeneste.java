@@ -3,6 +3,7 @@ package no.nav.familie.inntektsmelding.forespørsel.tjenester;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import jakarta.enterprise.context.ApplicationScoped;
@@ -104,7 +105,8 @@ public class ForespørselTjeneste {
                                                               Ytelsetype ytelseType,
                                                               LocalDate fom,
                                                               LocalDate tom,
-                                                              Long fraLoepenr) {
-        return forespørselRepository.hentForespørslerFraFilter(orgnr, aktørId, status, ytelseType, fom, tom, fraLoepenr);
+                                                              Long fraLoepenr,
+                                                              Set<ForespørselType> ekskluderteTyper) {
+        return forespørselRepository.hentForespørslerFraFilter(orgnr, aktørId, status, ytelseType, fom, tom, fraLoepenr, ekskluderteTyper);
     }
 }
