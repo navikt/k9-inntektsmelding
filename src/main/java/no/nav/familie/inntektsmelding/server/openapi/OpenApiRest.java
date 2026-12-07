@@ -1,6 +1,6 @@
 package no.nav.familie.inntektsmelding.server.openapi;
 
-import io.swagger.v3.jaxrs2.integration.resources.OpenApiResource;
+import io.swagger.v3.rest.integration.resources.OpenApiResource;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.ServletConfig;
 import jakarta.ws.rs.GET;

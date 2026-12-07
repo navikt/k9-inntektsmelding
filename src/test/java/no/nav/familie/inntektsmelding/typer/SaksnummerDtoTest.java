@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 
+import no.nav.familie.inntektsmelding.server.jackson.JacksonJsonConfig;
 import no.nav.familie.inntektsmelding.typer.dto.SaksnummerDto;
-import no.nav.vedtak.mapper.json.DefaultJsonMapper;
 
 class SaksnummerDtoTest {
 
@@ -14,8 +14,9 @@ class SaksnummerDtoTest {
         var expectedSaksnummer = "123456789";
         var saksnummerDto = new SaksnummerDto(expectedSaksnummer);
 
-        var ser = DefaultJsonMapper.toJson(saksnummerDto);
-        var des = DefaultJsonMapper.fromJson(ser, SaksnummerDto.class);
+        var mapper = new JacksonJsonConfig().getContext(SaksnummerDto.class);
+        var ser = mapper.writeValueAsString(saksnummerDto);
+        var des = mapper.readValue(ser, SaksnummerDto.class);
 
         assertThat(ser).contains(expectedSaksnummer);
         assertThat(des).isEqualTo(saksnummerDto);
