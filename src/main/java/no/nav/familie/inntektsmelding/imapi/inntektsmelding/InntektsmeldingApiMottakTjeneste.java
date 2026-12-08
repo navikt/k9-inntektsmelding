@@ -22,8 +22,10 @@ import no.nav.familie.inntektsmelding.imdialog.modell.InntektsmeldingRepository;
 import no.nav.familie.inntektsmelding.imdialog.task.KontrollerInntektsmeldingEtterNedetidTask;
 import no.nav.familie.inntektsmelding.imdialog.task.SendTilJoarkTask;
 import no.nav.familie.inntektsmelding.imdialog.tjenester.InntektsmeldingTjeneste;
+import no.nav.familie.inntektsmelding.integrasjoner.aareg.ArbeidsforholdTjeneste;
 import no.nav.familie.inntektsmelding.integrasjoner.inntektskomponent.InntektTjeneste;
 import no.nav.familie.inntektsmelding.integrasjoner.inntektskomponent.Inntektsopplysninger;
+import no.nav.familie.inntektsmelding.integrasjoner.person.PersonIdent;
 import no.nav.familie.inntektsmelding.integrasjoner.person.PersonInfo;
 import no.nav.familie.inntektsmelding.integrasjoner.person.PersonTjeneste;
 import no.nav.familie.inntektsmelding.koder.ForespørselStatus;
@@ -52,6 +54,7 @@ public class InntektsmeldingApiMottakTjeneste {
     private InntektTjeneste inntektTjeneste;
     private InntektsmeldingTjeneste inntektsmeldingTjeneste;
     private PersonTjeneste personTjeneste;
+    private ArbeidsforholdTjeneste arbeidsforholdTjeneste;
 
     InntektsmeldingApiMottakTjeneste() {
         // CDI
@@ -62,16 +65,23 @@ public class InntektsmeldingApiMottakTjeneste {
                                             InntektsmeldingRepository inntektsmeldingRepository,
                                             ProsessTaskTjeneste prosessTaskTjeneste,
                                             InntektTjeneste inntektTjeneste,
-                                            InntektsmeldingTjeneste inntektsmeldingTjeneste, PersonTjeneste personTjeneste) {
+                                            InntektsmeldingTjeneste inntektsmeldingTjeneste, PersonTjeneste personTjeneste,
+                                            ArbeidsforholdTjeneste arbeidsforholdTjeneste) {
         this.forespørselBehandlingTjeneste = forespørselBehandlingTjeneste;
         this.inntektsmeldingRepository = inntektsmeldingRepository;
         this.prosessTaskTjeneste = prosessTaskTjeneste;
         this.inntektTjeneste = inntektTjeneste;
         this.inntektsmeldingTjeneste = inntektsmeldingTjeneste;
         this.personTjeneste = personTjeneste;
+        this.arbeidsforholdTjeneste = arbeidsforholdTjeneste;
     }
 
     public SendInntektsmeldingResponse mottaInntektsmelding(SendInntektsmeldingRequest request, PersonInfo personInfo) {
+        if (!harAktivtArbeidsforhold(request.fødselsnummer().fnr(), request.organisasjonsnummer().orgnr(), request.startdato())) {
+            LOG.info("Inntektsmelding avvises. Arbeidstaker har ikke arbeidsforhold i bedriften. forespørselUuid: {}", request.foresporselUuid());
+            return new SendInntektsmeldingResponse(false, null, manglerArbeidsforhold(request.foresporselUuid().toString()));
+        }
+
         ForespørselEntitet forespørsel = forespørselBehandlingTjeneste.hentForespørsel(request.foresporselUuid()).orElse(null);
         if (forespørsel == null) {
             LOG.info("Finner ikke forespørsel for uuid {}", request.foresporselUuid());
@@ -141,6 +151,11 @@ public class InntektsmeldingApiMottakTjeneste {
 
     public SendRefusjonOmsorgspengerResponse mottaInntektsmeldingForOmsorgspengerRefusjon(SendRefusjonOmsorgspengerRequest request,
                                                                                           PersonInfo personInfo) {
+        if (!harAktivtArbeidsforhold(request.fødselsnummer().fnr(), request.organisasjonsnummer().orgnr(), request.startdato())) {
+            LOG.info("Refusjonskrav avvises. Arbeidstaker har ikke arbeidsforhold i bedriften.");
+            return new SendRefusjonOmsorgspengerResponse(false, null, manglerArbeidsforhold(null));
+        }
+
         var orgnummer = new OrganisasjonsnummerDto(request.organisasjonsnummer().orgnr());
 
         var forespørselUuid = forespørselBehandlingTjeneste.opprettForespørselForOmsorgspengerRefusjonIm(personInfo.aktørId(), orgnummer, request.startdato());
@@ -196,6 +211,16 @@ public class InntektsmeldingApiMottakTjeneste {
         MetrikkerTjeneste.logginnsendtImOmsorgspengerRefusjon(lagretEntitet);
 
         return new SendRefusjonOmsorgspengerResponse(true, lagretEntitet.getUuid(), null);
+    }
+
+    private boolean harAktivtArbeidsforhold(String fødselsnummer, String orgnr, LocalDate dato) {
+        return arbeidsforholdTjeneste.harAktivtArbeidsforhold(new PersonIdent(fødselsnummer), orgnr, dato);
+    }
+
+    private static FeilInfo manglerArbeidsforhold(String referanseId) {
+        return new FeilInfo(FeilkodeDto.MANGLER_ARBEIDSFORHOLD,
+            "Arbeidstaker har ikke et aktivt arbeidsforhold i organisasjonen på startdato",
+            referanseId);
     }
 
     private Optional<FeilInfo> sjekkInntektMotRapportertInntekt(PersonInfo personInfo,

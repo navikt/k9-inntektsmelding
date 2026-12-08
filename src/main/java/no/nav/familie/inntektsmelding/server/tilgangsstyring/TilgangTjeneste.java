@@ -14,7 +14,6 @@ import jakarta.inject.Inject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import no.nav.familie.inntektsmelding.integrasjoner.aareg.ArbeidsforholdDto;
 import no.nav.familie.inntektsmelding.integrasjoner.aareg.ArbeidstakerTjeneste;
 import no.nav.familie.inntektsmelding.integrasjoner.altinn.AltinnTilgangTjeneste;
 import no.nav.familie.inntektsmelding.integrasjoner.inntektskomponent.InntektTjeneste;
@@ -163,18 +162,10 @@ public class TilgangTjeneste implements Tilgang {
     private void sjekkArbeidsforholdIAareg(PersonIdent fødselsnummer, OrganisasjonsnummerDto organisasjonsnummer, LocalDate dato) {
         var harArbeidsforholdIBedriften = arbeidstakerTjeneste.finnArbeidsforholdInnsenderHarTilgangTil(fødselsnummer, dato, dato)
             .stream()
-            .filter(arbeidsforhold -> organisasjonsnummer.orgnr().equals(arbeidsforhold.organisasjonsnummer()))
-            .anyMatch(arbeidsforhold -> erAktivPåDato(arbeidsforhold.ansettelsesperiode(), dato));
+            .anyMatch(arbeidsforhold -> arbeidsforhold.erAktivIBedriftPåDato(organisasjonsnummer.orgnr(), dato));
         if (!harArbeidsforholdIBedriften) {
             ikkeTilgang("Arbeidstaker har ikke arbeidsforhold i bedriften.");
         }
-    }
-
-    private static boolean erAktivPåDato(ArbeidsforholdDto.Ansettelsesperiode periode, LocalDate dato) {
-        if (periode == null || periode.fom() == null) {
-            return false;
-        }
-        return !dato.isBefore(periode.fom()) && (periode.tom() == null || !dato.isAfter(periode.tom()));
     }
 
     @Override
