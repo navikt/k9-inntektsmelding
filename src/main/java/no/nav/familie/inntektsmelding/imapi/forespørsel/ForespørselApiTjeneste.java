@@ -16,6 +16,7 @@ import no.nav.familie.inntektsmelding.forespørsel.tjenester.ForespørselBehandl
 import no.nav.familie.inntektsmelding.integrasjoner.person.PersonIdent;
 import no.nav.familie.inntektsmelding.integrasjoner.person.PersonTjeneste;
 import no.nav.familie.inntektsmelding.koder.ForespørselStatus;
+import no.nav.familie.inntektsmelding.koder.ForespørselType;
 import no.nav.familie.inntektsmelding.koder.Ytelsetype;
 import no.nav.familie.inntektsmelding.typer.dto.ArbeidsgiverDto;
 import no.nav.familie.inntektsmelding.typer.entitet.AktørIdEntitet;
@@ -45,6 +46,7 @@ public class ForespørselApiTjeneste {
     public Optional<ForespørselDto> hentForesørselDto(UUID forespørselUuid) {
 
         return forespørselBehandlingTjeneste.hentForespørsel(forespørselUuid)
+            .filter(forespørsel -> !forespørsel.getForespørselType().erArbeidsgiverinitiert())
             .map(forespørsel -> {
                 var personIdent = personTjeneste.finnPersonIdentForAktørId(forespørsel.getAktørId());
                 return mapTilResponseDto(forespørsel, personIdent);
@@ -64,7 +66,8 @@ public class ForespørselApiTjeneste {
         ForespørselStatus status = statusDto != null ? mapForespørselStatus(statusDto) : null;
         Ytelsetype ytelsetype = ytelseTypeDto != null ? mapYtelsetype(ytelseTypeDto) : null;
 
-        List<ForespørselEntitet> forespørsler = forespørselBehandlingTjeneste.hentForespørsler(arbeidsgiverDto, aktørId, status, ytelsetype, fom, tom, fraLoepenr);
+        List<ForespørselEntitet> forespørsler = forespørselBehandlingTjeneste.hentForespørsler(arbeidsgiverDto, aktørId, status, ytelsetype, fom, tom, fraLoepenr,
+            ForespørselType.ARBEIDSGIVERINITIERTE);
 
         Set<AktørIdEntitet> aktørIder = forespørsler.stream().map(ForespørselEntitet::getAktørId).collect(Collectors.toSet());
         Map<AktørIdEntitet, PersonIdent> aktørIdPersonIdentMap = personTjeneste.finnPersonIdentForAktørIdBolk(aktørIder);

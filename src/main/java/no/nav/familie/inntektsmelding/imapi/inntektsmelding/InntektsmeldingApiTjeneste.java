@@ -21,6 +21,7 @@ import no.nav.familie.inntektsmelding.imdialog.modell.InntektsmeldingEntitet;
 import no.nav.familie.inntektsmelding.imdialog.modell.InntektsmeldingRepository;
 import no.nav.familie.inntektsmelding.integrasjoner.person.PersonIdent;
 import no.nav.familie.inntektsmelding.integrasjoner.person.PersonTjeneste;
+import no.nav.familie.inntektsmelding.koder.ForespørselType;
 import no.nav.familie.inntektsmelding.koder.InntektsmeldingStatus;
 import no.nav.familie.inntektsmelding.koder.Ytelsetype;
 import no.nav.familie.inntektsmelding.typer.entitet.AktørIdEntitet;
@@ -51,6 +52,7 @@ public class InntektsmeldingApiTjeneste {
 
     public Optional<InntektsmeldingDto> hentInntektsmelding(UUID inntektsmeldingUuid) {
         return inntektsmeldingRepository.hentInntektsmeldingForUuid(inntektsmeldingUuid)
+            .filter(entitet -> !entitet.getForespørsel().getForespørselType().erArbeidsgiverinitiert())
             .map(entitet -> {
                 var personIdent = personTjeneste.finnPersonIdentForAktørId(entitet.getAktørId());
                 return InntektsmeldingApiMapper.mapFraEntitet(entitet, personIdent);
@@ -78,6 +80,7 @@ public class InntektsmeldingApiTjeneste {
         final AktørIdEntitet aktørIdFinal = aktørId;
 
         return forespørselBehandlingTjeneste.hentForespørsel(request.forespørselUuid())
+            .filter(forespørsel -> !forespørsel.getForespørselType().erArbeidsgiverinitiert())
             .map(ForespørselEntitet::getInntektsmeldinger)
             .orElse(List.of())
             .stream()
@@ -107,7 +110,7 @@ public class InntektsmeldingApiTjeneste {
 
         Ytelsetype ytelsetype = request.ytelseType() != null ? mapYtelsetype(request.ytelseType()) : null;
         List<InntektsmeldingEntitet> inntektsmeldinger = inntektsmeldingRepository.hentInntektsmeldingerFraFilter(
-            request.orgnr().orgnr(), aktørId, ytelsetype, request.fom(), request.tom(), request.loepenr());
+            request.orgnr().orgnr(), aktørId, ytelsetype, request.fom(), request.tom(), request.loepenr(), ForespørselType.ARBEIDSGIVERINITIERTE);
 
         Set<AktørIdEntitet> aktørIder = inntektsmeldinger.stream().map(im -> im.getAktørId()).collect(Collectors.toSet());
         Map<AktørIdEntitet, PersonIdent> aktørIdPersonIdentMap = personTjeneste.finnPersonIdentForAktørIdBolk(aktørIder);

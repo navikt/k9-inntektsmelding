@@ -8,6 +8,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import jakarta.enterprise.context.ApplicationScoped;
@@ -159,8 +160,9 @@ public class ForespørselBehandlingTjeneste {
                                                      Ytelsetype ytelseType,
                                                      LocalDate fom,
                                                      LocalDate tom,
-                                                     Long fraLoepenr) {
-        return forespørselTjeneste.hentForespørslerFraFilter(arbeidsgiver.ident(), aktørId, status, ytelseType, fom, tom, fraLoepenr);
+                                                     Long fraLoepenr,
+                                                     Set<ForespørselType> ekskluderteTyper) {
+        return forespørselTjeneste.hentForespørslerFraFilter(arbeidsgiver.ident(), aktørId, status, ytelseType, fom, tom, fraLoepenr, ekskluderteTyper);
     }
 
     public List<ForespørselEntitet> finnAlleForespørsler(AktørIdEntitet aktørId, Ytelsetype ytelsetype, String orgnr) {

@@ -99,6 +99,14 @@ public class InntektsmeldingApiMottakTjeneste {
                     request.foresporselUuid().toString()));
         }
 
+        if (forespørsel.getForespørselType().erArbeidsgiverinitiert()) {
+            LOG.info("Forespørsel er arbeidsgiverinitiert, kan ikke motta inntektsmelding via api. forespørselUuid: {}", request.foresporselUuid());
+            return new SendInntektsmeldingResponse(false, null,
+                new FeilInfo(FeilkodeDto.UGYLDIG_FORESPOERSEL,
+                    "Det er ikke tillatt å sende inn en inntektsmelding på en arbeidsgiverinitiert forespørsel",
+                    request.foresporselUuid().toString()));
+        }
+
         InntektsmeldingEntitet nyIm = InntektsmeldingApiMapper.mapTilEntitet(request, personInfo.aktørId(), forespørsel);
 
         InntektsmeldingEntitet sisteIm = forespørsel.getInntektsmeldinger().stream()

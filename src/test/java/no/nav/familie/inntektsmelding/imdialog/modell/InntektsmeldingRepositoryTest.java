@@ -552,4 +552,36 @@ class InntektsmeldingRepositoryTest extends EntityManagerAwareTest {
         // På denne måten evaluerer vi faktisk tilstanden som blir til slutt lagret i databasen.
         getEntityManager().clear();
     }
+
+    @Test
+    void skal_ekskludere_inntektsmeldinger_på_forespørselstyper_ved_henting_fra_filter() {
+        var orgnr = "888888888";
+        var fagsystemIm = lagreInntektsmeldingPåForespørsel(orgnr, ForespørselType.BESTILT_AV_FAGSYSTEM);
+        lagreInntektsmeldingPåForespørsel(orgnr, ForespørselType.ARBEIDSGIVERINITIERT_NYANSATT);
+        lagreInntektsmeldingPåForespørsel(orgnr, ForespørselType.ARBEIDSGIVERINITIERT_UREGISTRERT);
+
+        var alle = inntektsmeldingRepository.hentInntektsmeldingerFraFilter(orgnr, null, null, null, null, null);
+        var filtrert = inntektsmeldingRepository.hentInntektsmeldingerFraFilter(orgnr, null, null, null, null, null,
+            ForespørselType.ARBEIDSGIVERINITIERTE);
+
+        assertThat(alle).hasSize(3);
+        assertThat(filtrert).extracting(InntektsmeldingEntitet::getId).containsExactly(fagsystemIm.getId());
+    }
+
+    private InntektsmeldingEntitet lagreInntektsmeldingPåForespørsel(String orgnr, ForespørselType forespørselType) {
+        var forespørselUuid = forespørselRepository.lagreForespørsel(START_DATO, YTELSETYPE, AKTØR_ID.getAktørId(), orgnr, SAKSNUMMER,
+            forespørselType, START_DATO, null);
+        var im = InntektsmeldingEntitet.builder()
+            .medAktørId(AKTØR_ID)
+            .medKontaktperson(new KontaktpersonEntitet("Testy test", "999999999"))
+            .medYtelsetype(YTELSETYPE)
+            .medMånedInntekt(BigDecimal.valueOf(4000))
+            .medStartDato(START_DATO)
+            .medArbeidsgiverIdent(orgnr)
+            .medInntektsmeldingType(InntektsmeldingType.ORDINÆR)
+            .medForespørsel(forespørselRepository.hentForespørsel(forespørselUuid).orElseThrow())
+            .build();
+        inntektsmeldingRepository.lagreInntektsmelding(im);
+        return im;
+    }
 }
