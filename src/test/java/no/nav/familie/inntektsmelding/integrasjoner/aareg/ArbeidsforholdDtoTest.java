@@ -41,4 +41,5 @@ class ArbeidsforholdDtoTest {
             new ArbeidsforholdDto(ORGNR, new ArbeidsforholdDto.Ansettelsesperiode(null, null)),
             new ArbeidsforholdDto(null, new ArbeidsforholdDto.Ansettelsesperiode(DATO, null)));
     }
+
 }
