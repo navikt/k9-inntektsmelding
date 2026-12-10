@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import jakarta.enterprise.context.Dependent;
@@ -18,6 +19,7 @@ import no.nav.familie.inntektsmelding.koder.InntektsmeldingStatus;
 import no.nav.familie.inntektsmelding.koder.InntektsmeldingType;
 import no.nav.familie.inntektsmelding.koder.Ytelsetype;
 import no.nav.familie.inntektsmelding.typer.entitet.AktørIdEntitet;
+import no.nav.familie.inntektsmelding.utils.LoepenrSynlighet;
 
 @Dependent
 public class InntektsmeldingRepository {
@@ -75,24 +77,43 @@ public class InntektsmeldingRepository {
                                                                        Ytelsetype ytelsetype,
                                                                        LocalDate fom,
                                                                        LocalDate tom,
-                                                                       Long fraLoepenr) {
-        var jpql = new StringBuilder("FROM InntektsmeldingEntitet where arbeidsgiverIdent = :orgnr");
+                                                                       Long fraLoepenr,
+                                                                       Set<InntektsmeldingStatus> statuser) {
+        // fom/tom ignoreres når løpenummer brukes som cursor, ellers kan rader hoppes over permanent
+        var brukDatofilter = fraLoepenr == null;
+        var jpql = new StringBuilder("FROM InntektsmeldingEntitet im where im.arbeidsgiverIdent = :orgnr");
         if (aktørId != null) {
-            jpql.append(" and aktørId = :aktørId");
+            jpql.append(" and im.aktørId = :aktørId");
         }
         if (ytelsetype != null) {
-            jpql.append(" and ytelsetype = :ytelsetype");
+            jpql.append(" and im.ytelsetype = :ytelsetype");
         }
-        if (fom != null) {
-            jpql.append(" and startDato >= :fom");
+        if (brukDatofilter && fom != null) {
+            jpql.append(" and im.startDato >= :fom");
         }
-        if (tom != null) {
-            jpql.append(" and startDato <= :tom");
+        if (brukDatofilter && tom != null) {
+            jpql.append(" and im.startDato <= :tom");
+        }
+        // Filtreres før begrensningen på antall rader, ellers kan en cursor bli stående fast bak rader med annen status
+        if (statuser != null) {
+            jpql.append(" and im.status in :statuser");
         }
         if (fraLoepenr != null) {
-            jpql.append(" and loepenr > :fraLoepenr");
+            // Øvre grense: første løpenummer som er for ferskt. Rader etter den holdes tilbake, slik at cursoren ikke kan passere den.
+            jpql.append(" and im.loepenr > :fraLoepenr")
+                .append(" and im.loepenr < coalesce((select min(f.loepenr) from InntektsmeldingEntitet f")
+                .append(" where f.arbeidsgiverIdent = :orgnr");
+            if (aktørId != null) {
+                jpql.append(" and f.aktørId = :aktørId");
+            }
+            if (ytelsetype != null) {
+                jpql.append(" and f.ytelsetype = :ytelsetype");
+            }
+            jpql.append(" and f.loepenr > :fraLoepenr and f.opprettetTidspunkt >= :synlighetsgrense), :ingenGrense)")
+                .append(" order by im.loepenr asc");
+        } else {
+            jpql.append(" order by im.opprettetTidspunkt desc");
         }
-        jpql.append(" order by opprettetTidspunkt desc");
 
         var query = entityManager.createQuery(jpql.toString(), InntektsmeldingEntitet.class)
             .setParameter("orgnr", orgnr);
@@ -102,14 +123,19 @@ public class InntektsmeldingRepository {
         if (ytelsetype != null) {
             query.setParameter("ytelsetype", ytelsetype);
         }
-        if (fom != null) {
+        if (brukDatofilter && fom != null) {
             query.setParameter("fom", fom);
         }
-        if (tom != null) {
+        if (brukDatofilter && tom != null) {
             query.setParameter("tom", tom);
+        }
+        if (statuser != null) {
+            query.setParameter("statuser", statuser);
         }
         if (fraLoepenr != null) {
             query.setParameter("fraLoepenr", fraLoepenr);
+            query.setParameter("synlighetsgrense", LoepenrSynlighet.synlighetsgrense());
+            query.setParameter("ingenGrense", Long.MAX_VALUE);
         }
 
         query.setMaxResults(1001);

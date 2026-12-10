@@ -23,6 +23,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
 import org.hibernate.annotations.Generated;
@@ -116,6 +117,13 @@ public class InntektsmeldingEntitet {
     InntektsmeldingEntitet() {
         this.uuid = UUID.randomUUID();
         this.status = InntektsmeldingStatus.VENTER_VURDERING;
+    }
+
+    // Settes ved lagring og ikke ved bygging, slik at tidspunktet ligger nær tildelingen av løpenummer (se LoepenrSynlighet).
+    // Mottak kan gjøre eksterne kall mellom bygging og lagring.
+    @PrePersist
+    void settOpprettetTidspunktVedLagring() {
+        opprettetTidspunkt = LocalDateTime.now();
     }
 
     public Long getId() {
@@ -303,7 +311,7 @@ public class InntektsmeldingEntitet {
             return this;
         }
 
-        // Mulighet for å eksplisitt overstyre opprettet tidspunkt for bruk i test
+        // Mulighet for å eksplisitt overstyre opprettet tidspunkt for bruk i test. Overskrives ved lagring.
         public Builder medOpprettetTidspunkt(LocalDateTime opprettetTidspunkt) {
             kladd.opprettetTidspunkt = opprettetTidspunkt;
             return this;

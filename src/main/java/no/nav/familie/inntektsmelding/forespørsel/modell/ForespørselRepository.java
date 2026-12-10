@@ -21,6 +21,7 @@ import no.nav.familie.inntektsmelding.koder.Ytelsetype;
 import no.nav.familie.inntektsmelding.typer.dto.PeriodeDto;
 import no.nav.familie.inntektsmelding.typer.dto.SaksnummerDto;
 import no.nav.familie.inntektsmelding.typer.entitet.AktørIdEntitet;
+import no.nav.familie.inntektsmelding.utils.LoepenrSynlighet;
 
 @Dependent
 public class ForespørselRepository {
@@ -221,17 +222,37 @@ public class ForespørselRepository {
         if (ytelseType != null) {
             predicates.add(cb.equal(root.get("ytelseType"), ytelseType));
         }
-        if (fom != null) {
-            predicates.add(cb.greaterThanOrEqualTo(root.get("opprettetTidspunkt"), fom.atStartOfDay()));
-        }
-        if (tom != null) {
-            predicates.add(cb.lessThan(root.get("opprettetTidspunkt"), tom.plusDays(1).atStartOfDay()));
-        }
         if (fraLoepenr != null) {
+            // fom/tom ignoreres når løpenummer brukes som cursor, ellers kan rader hoppes over permanent
             predicates.add(cb.greaterThan(root.get("loepenr"), fraLoepenr));
+
+            // Øvre grense: første løpenummer som er for ferskt. Rader etter den holdes tilbake, slik at cursoren ikke kan passere den.
+            var førsteFerske = cq.subquery(Long.class);
+            var subRoot = førsteFerske.from(ForespørselEntitet.class);
+            var subPredicates = new ArrayList<Predicate>();
+            subPredicates.add(cb.equal(subRoot.get("organisasjonsnummer"), orgnr));
+            if (aktørId != null) {
+                subPredicates.add(cb.equal(subRoot.get("aktørId"), aktørId));
+            }
+            if (ytelseType != null) {
+                subPredicates.add(cb.equal(subRoot.get("ytelseType"), ytelseType));
+            }
+            subPredicates.add(cb.greaterThan(subRoot.get("loepenr"), fraLoepenr));
+            subPredicates.add(cb.greaterThanOrEqualTo(subRoot.get("opprettetTidspunkt"), LoepenrSynlighet.synlighetsgrense()));
+            førsteFerske.select(cb.min(subRoot.get("loepenr"))).where(subPredicates.toArray(new Predicate[0]));
+            predicates.add(cb.lessThan(root.get("loepenr"), cb.coalesce(førsteFerske, Long.MAX_VALUE)));
+
+            cq.orderBy(cb.asc(root.get("loepenr")));
+        } else {
+            if (fom != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("opprettetTidspunkt"), fom.atStartOfDay()));
+            }
+            if (tom != null) {
+                predicates.add(cb.lessThan(root.get("opprettetTidspunkt"), tom.plusDays(1).atStartOfDay()));
+            }
+            cq.orderBy(cb.asc(root.get("opprettetTidspunkt")));
         }
         cq.where(predicates.toArray(new Predicate[0]));
-        cq.orderBy(cb.asc(root.get("opprettetTidspunkt")));
 
         var query = entityManager.createQuery(cq);
         query.setMaxResults(1001);

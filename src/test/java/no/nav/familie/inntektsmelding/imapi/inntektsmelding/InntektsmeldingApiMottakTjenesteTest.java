@@ -272,7 +272,7 @@ class InntektsmeldingApiMottakTjenesteTest {
         when(forespørselBehandlingTjeneste.opprettForespørselForOmsorgspengerRefusjonIm(eq(AKTØR_ID), any(), any()))
             .thenReturn(forespørselUuid);
         when(forespørselBehandlingTjeneste.hentForespørsel(forespørselUuid)).thenReturn(Optional.of(forespørsel));
-        when(inntektsmeldingRepository.hentInntektsmeldingerFraFilter(eq(ORGNR), eq(AKTØR_ID), eq(Ytelsetype.OMSORGSPENGER), eq(STARTDATO), isNull(), isNull()))
+        when(inntektsmeldingRepository.hentInntektsmeldingerFraFilter(eq(ORGNR), eq(AKTØR_ID), eq(Ytelsetype.OMSORGSPENGER), eq(STARTDATO), isNull(), isNull(), isNull()))
             .thenReturn(List.of());
         when(inntektTjeneste.hentInntekt(any(), any(), any(), any(), any()))
             .thenReturn(new Inntektsopplysninger(INNTEKT, ORGNR, List.of()));
@@ -296,7 +296,7 @@ class InntektsmeldingApiMottakTjenesteTest {
         when(forespørselBehandlingTjeneste.opprettForespørselForOmsorgspengerRefusjonIm(eq(AKTØR_ID), any(), any()))
             .thenReturn(forespørselUuid);
         when(forespørselBehandlingTjeneste.hentForespørsel(forespørselUuid)).thenReturn(Optional.of(forespørsel));
-        when(inntektsmeldingRepository.hentInntektsmeldingerFraFilter(eq(ORGNR), eq(AKTØR_ID), eq(Ytelsetype.OMSORGSPENGER), eq(STARTDATO), isNull(), isNull()))
+        when(inntektsmeldingRepository.hentInntektsmeldingerFraFilter(eq(ORGNR), eq(AKTØR_ID), eq(Ytelsetype.OMSORGSPENGER), eq(STARTDATO), isNull(), isNull(), isNull()))
             .thenReturn(List.of());
         when(inntektTjeneste.hentInntekt(any(), any(), any(), any(), any()))
             .thenReturn(lagInntektsopplysningerMedNedetid());
@@ -319,7 +319,7 @@ class InntektsmeldingApiMottakTjenesteTest {
         when(forespørselBehandlingTjeneste.opprettForespørselForOmsorgspengerRefusjonIm(eq(AKTØR_ID), any(), any()))
             .thenReturn(forespørselUuid);
         when(forespørselBehandlingTjeneste.hentForespørsel(forespørselUuid)).thenReturn(Optional.of(forespørsel));
-        when(inntektsmeldingRepository.hentInntektsmeldingerFraFilter(eq(ORGNR), eq(AKTØR_ID), eq(Ytelsetype.OMSORGSPENGER), eq(STARTDATO), isNull(), isNull()))
+        when(inntektsmeldingRepository.hentInntektsmeldingerFraFilter(eq(ORGNR), eq(AKTØR_ID), eq(Ytelsetype.OMSORGSPENGER), eq(STARTDATO), isNull(), isNull(), isNull()))
             .thenReturn(List.of());
         when(inntektTjeneste.hentInntekt(any(), any(), any(), any(), any()))
             .thenReturn(new Inntektsopplysninger(new BigDecimal("60100"), ORGNR, List.of()));
@@ -339,7 +339,7 @@ class InntektsmeldingApiMottakTjenesteTest {
         var request = lagRefusjonOmsorgspengerRequest();
         var eksisterendeIm = lagMatchendeInntektsmeldingEntitet(request);
 
-        when(inntektsmeldingRepository.hentInntektsmeldingerFraFilter(eq(ORGNR), eq(AKTØR_ID), eq(Ytelsetype.OMSORGSPENGER), eq(STARTDATO), isNull(), isNull()))
+        when(inntektsmeldingRepository.hentInntektsmeldingerFraFilter(eq(ORGNR), eq(AKTØR_ID), eq(Ytelsetype.OMSORGSPENGER), eq(STARTDATO), isNull(), isNull(), isNull()))
             .thenReturn(List.of(eksisterendeIm));
         when(forespørselBehandlingTjeneste.opprettForespørselForOmsorgspengerRefusjonIm(eq(AKTØR_ID), any(), any()))
             .thenReturn(forespørselUuid);

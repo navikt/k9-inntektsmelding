@@ -171,7 +171,8 @@ public class InntektsmeldingApiMottakTjeneste {
             Ytelsetype.OMSORGSPENGER,
             request.startdato(),
             null,
-            null );
+            null,
+            null);
 
         InntektsmeldingEntitet sisteIm = tidligereInntektsmeldinger.stream()
             .max(java.util.Comparator.comparing(InntektsmeldingEntitet::getOpprettetTidspunkt))
