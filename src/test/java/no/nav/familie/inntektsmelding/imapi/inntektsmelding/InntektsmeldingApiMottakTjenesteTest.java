@@ -189,7 +189,7 @@ class InntektsmeldingApiMottakTjenesteTest {
     void ulik_inntekt_uten_endringsårsak_returnerer_feil() {
         var forespørsel = lagForespørsel();
         when(forespørselBehandlingTjeneste.hentForespørsel(FORESPORSEL_UUID)).thenReturn(Optional.of(forespørsel));
-        // Gjennomsnitt 60100 − oppgitt 50000 = diff 10100 > 50 (AKSEPTERT_AVVIK), ingen endringsårsak
+        // Gjennomsnitt 60100 − oppgitt 50000 = diff 10100 > akseptert avvik, ingen endringsårsak
         when(inntektTjeneste.hentInntekt(any(), any(), any(), any(), any()))
             .thenReturn(new Inntektsopplysninger(new BigDecimal("60100"), ORGNR, List.of()));
 
@@ -217,14 +217,20 @@ class InntektsmeldingApiMottakTjenesteTest {
     void inntekt_innenfor_akseptert_avvik_godtas() {
         var forespørsel = lagForespørsel();
         when(forespørselBehandlingTjeneste.hentForespørsel(FORESPORSEL_UUID)).thenReturn(Optional.of(forespørsel));
-        // diff = 50030 − 50000 = 30 ≤ 50 (AKSEPTERT_AVVIK)
+        // diff = 50010 − 50000 = 10 ≤ akseptert avvik (både før og etter reduksjonen 11.01.2027)
         when(inntektTjeneste.hentInntekt(any(), any(), any(), any(), any()))
-            .thenReturn(new Inntektsopplysninger(new BigDecimal("50030"), ORGNR, List.of()));
+            .thenReturn(new Inntektsopplysninger(new BigDecimal("50010"), ORGNR, List.of()));
         stubLagring(forespørsel);
 
         var response = tjeneste.mottaInntektsmelding(lagRequest(), PERSON_INFO);
 
         assertThat(response.success()).isTrue();
+    }
+
+    @Test
+    void akseptert_avvik_reduseres_fra_11_januar_2027() {
+        assertThat(InntektsmeldingApiMottakTjeneste.akseptertAvvik(LocalDate.of(2027, 1, 10))).isEqualByComparingTo("50");
+        assertThat(InntektsmeldingApiMottakTjeneste.akseptertAvvik(LocalDate.of(2027, 1, 11))).isEqualByComparingTo("10");
     }
 
     @Test

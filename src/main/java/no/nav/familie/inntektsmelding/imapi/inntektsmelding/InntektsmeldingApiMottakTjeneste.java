@@ -46,7 +46,9 @@ import no.nav.vedtak.felles.prosesstask.api.ProsessTaskTjeneste;
 @ApplicationScoped
 public class InntektsmeldingApiMottakTjeneste {
     private static final Logger LOG = LoggerFactory.getLogger(InntektsmeldingApiMottakTjeneste.class);
-    private static final BigDecimal AKSEPTERT_AVVIK = new BigDecimal("50");
+    private static final BigDecimal AKSEPTERT_AVVIK_FØR_REDUKSJON = new BigDecimal("50");
+    private static final BigDecimal AKSEPTERT_AVVIK_ETTER_REDUKSJON = new BigDecimal("10");
+    static final LocalDate REDUSERT_AVVIK_FOM = LocalDate.of(2027, 1, 11);
 
     private ForespørselBehandlingTjeneste forespørselBehandlingTjeneste;
     private InntektsmeldingRepository inntektsmeldingRepository;
@@ -240,8 +242,7 @@ public class InntektsmeldingApiMottakTjeneste {
                 String.valueOf(forespørselUuid)));
         }
 
-        boolean inntektErUlikOgIngenÅrsakOppgitt = inntektFraAInntekt.gjennomsnitt() != null
-            && inntektFraAInntekt.gjennomsnitt().subtract(månedInntekt).abs().compareTo(AKSEPTERT_AVVIK) > 0
+        boolean inntektErUlikOgIngenÅrsakOppgitt = avvikerFraAInntekt(inntektFraAInntekt.gjennomsnitt(), månedInntekt, LocalDate.now())
             && !harEndringsårsaker;
 
         if (inntektErUlikOgIngenÅrsakOppgitt) {
@@ -254,6 +255,15 @@ public class InntektsmeldingApiMottakTjeneste {
         }
 
         return Optional.empty();
+    }
+
+    static BigDecimal akseptertAvvik(LocalDate innsendingsdato) {
+        return innsendingsdato.isBefore(REDUSERT_AVVIK_FOM) ? AKSEPTERT_AVVIK_FØR_REDUKSJON : AKSEPTERT_AVVIK_ETTER_REDUKSJON;
+    }
+
+    private static boolean avvikerFraAInntekt(BigDecimal gjennomsnittAInntekt, BigDecimal månedInntekt, LocalDate innsendingsdato) {
+        return gjennomsnittAInntekt != null
+            && gjennomsnittAInntekt.subtract(månedInntekt).abs().compareTo(akseptertAvvik(innsendingsdato)) > 0;
     }
 
     private boolean inntektsmeldingerErLike(InntektsmeldingEntitet ny, InntektsmeldingEntitet gammel) {
@@ -289,8 +299,8 @@ public class InntektsmeldingApiMottakTjeneste {
             throw new TekniskException("K9INNTEKTSMELDING_NEDETID_1", "Nedetid i a-inntekt, får ikke ferdigstilt inntektsmelding " + inntektsmeldingId);
         }
 
-        boolean inntektErUgyldig = inntektFraAInntekt.gjennomsnitt() != null
-            && inntektFraAInntekt.gjennomsnitt().subtract(inntektsmelding.getMånedInntekt()).abs().compareTo(AKSEPTERT_AVVIK) > 0
+        boolean inntektErUgyldig = avvikerFraAInntekt(inntektFraAInntekt.gjennomsnitt(), inntektsmelding.getMånedInntekt(),
+            inntektsmelding.getOpprettetTidspunkt().toLocalDate())
             && (inntektsmelding.getEndringsårsaker() == null || inntektsmelding.getEndringsårsaker().isEmpty());
 
         if (inntektErUgyldig) {
