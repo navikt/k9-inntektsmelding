@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.List;
 
@@ -114,7 +115,7 @@ class InntektsmeldingApiMottakTjenesteEtterkontrollTest {
 
     @Test
     void ugyldig_inntekt_uten_årsak_setter_avvist_og_varsler() {
-        // diff = |60100 - 50000| = 10100 > 50 (AKSEPTERT_AVVIK), ingen endringsårsaker
+        // diff = |60100 - 50000| = 10100 > akseptert avvik, ingen endringsårsaker
         when(inntektTjeneste.hentInntekt(any(), any(), any(), any(), any()))
             .thenReturn(new Inntektsopplysninger(new BigDecimal("60100"), ORGNR, List.of()));
 
@@ -127,7 +128,7 @@ class InntektsmeldingApiMottakTjenesteEtterkontrollTest {
 
     @Test
     void ugyldig_inntekt_med_årsak_oppretter_joark_task_uten_synkron_statusendring() {
-        // diff = 10100 > 50, men endringsårsak er oppgitt → skal ikke avvises
+        // diff = 10100 > akseptert avvik, men endringsårsak er oppgitt → skal ikke avvises
         var årsak = EndringsårsakEntitet.builder().medÅrsak(Endringsårsak.BONUS).build();
         when(inntektsmeldingRepository.hentInntektsmelding(ETTERKONTROLL_IM_ID))
             .thenReturn(lagImEntitet(List.of(årsak)));
@@ -175,10 +176,41 @@ class InntektsmeldingApiMottakTjenesteEtterkontrollTest {
         verify(forespørselBehandlingTjeneste, never()).opprettTaskForFerdigstillForespørsel(any(), any(), any(), any(), any());
     }
 
+    @Test
+    void avvik_på_30_godtas_når_im_ble_sendt_inn_før_redusert_avviksgrense() {
+        imEntitet = lagImEntitet(List.of(), InntektsmeldingApiMottakTjeneste.REDUSERT_AVVIK_FOM.minusDays(1).atTime(12, 0));
+        when(inntektsmeldingRepository.hentInntektsmelding(ETTERKONTROLL_IM_ID)).thenReturn(imEntitet);
+        when(inntektTjeneste.hentInntekt(any(), any(), any(), any(), any()))
+            .thenReturn(new Inntektsopplysninger(new BigDecimal("50030"), ORGNR, List.of()));
+
+        tjeneste.kontrollerInntektsmeldingEtterNedetid(ETTERKONTROLL_IM_ID);
+
+        verify(inntektsmeldingTjeneste, never()).oppdaterInntektsmeldingStatus(any(), any());
+        verify(prosessTaskTjeneste).lagre(any(ProsessTaskData.class));
+    }
+
+    @Test
+    void avvik_på_30_avvises_når_im_ble_sendt_inn_etter_redusert_avviksgrense() {
+        imEntitet = lagImEntitet(List.of(), InntektsmeldingApiMottakTjeneste.REDUSERT_AVVIK_FOM.atStartOfDay());
+        when(inntektsmeldingRepository.hentInntektsmelding(ETTERKONTROLL_IM_ID)).thenReturn(imEntitet);
+        when(inntektTjeneste.hentInntekt(any(), any(), any(), any(), any()))
+            .thenReturn(new Inntektsopplysninger(new BigDecimal("50030"), ORGNR, List.of()));
+
+        tjeneste.kontrollerInntektsmeldingEtterNedetid(ETTERKONTROLL_IM_ID);
+
+        verify(inntektsmeldingTjeneste).oppdaterInntektsmeldingStatus(imEntitet.getUuid(), InntektsmeldingStatus.AVVIST);
+        verifyNoInteractions(prosessTaskTjeneste);
+    }
+
     // ---- Hjelpemetoder ----
 
     private InntektsmeldingEntitet lagImEntitet(List<EndringsårsakEntitet> endringsårsaker) {
+        return lagImEntitet(endringsårsaker, LocalDateTime.now());
+    }
+
+    private InntektsmeldingEntitet lagImEntitet(List<EndringsårsakEntitet> endringsårsaker, LocalDateTime opprettetTidspunkt) {
         return InntektsmeldingEntitet.builder()
+            .medOpprettetTidspunkt(opprettetTidspunkt)
             .medAktørId(AKTØR_ID)
             .medArbeidsgiverIdent(ORGNR)
             .medMånedInntekt(INNTEKT)
