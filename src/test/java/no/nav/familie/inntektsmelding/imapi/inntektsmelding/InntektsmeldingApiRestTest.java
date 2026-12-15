@@ -26,6 +26,7 @@ import no.nav.familie.inntektsmelding.typer.entitet.AktørIdEntitet;
 import no.nav.k9.inntektsmelding.felles.AvsenderSystemDto;
 import no.nav.k9.inntektsmelding.felles.FeilkodeDto;
 import no.nav.k9.inntektsmelding.felles.FødselsnummerDto;
+import no.nav.k9.inntektsmelding.felles.InnsendingstypeDto;
 import no.nav.k9.inntektsmelding.felles.InntektsmeldingStatusDto;
 import no.nav.k9.inntektsmelding.felles.KontaktpersonDto;
 import no.nav.k9.inntektsmelding.felles.OmsorgspengerDto;
@@ -178,7 +179,8 @@ class InntektsmeldingApiRestTest {
             List.of(),
             List.of(),
             InntektsmeldingStatusDto.GODKJENT,
-            null
+            null,
+            InnsendingstypeDto.FORESPURT_EKSTERN
         );
     }
 
