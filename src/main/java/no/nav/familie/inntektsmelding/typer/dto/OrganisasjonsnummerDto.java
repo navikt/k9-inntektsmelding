@@ -30,6 +30,16 @@ public record OrganisasjonsnummerDto(
 
     @Override
     public String toString() {
-        return "Organisasjonsnummer[" + "orgnr=" + "*".repeat(orgnr.length() - 4) + orgnr.substring(orgnr.length() - 4) + "]";
+        return "Organisasjonsnummer[" + "orgnr=" + masker(orgnr) + "]";
+    }
+
+    public static String masker(String orgnr) {
+        if (orgnr == null) {
+            return null;
+        }
+        if (orgnr.length() <= 4) {
+            return "*".repeat(orgnr.length());
+        }
+        return "*".repeat(orgnr.length() - 4) + orgnr.substring(orgnr.length() - 4);
     }
 }
