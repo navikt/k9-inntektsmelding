@@ -18,6 +18,7 @@ import org.slf4j.LoggerFactory;
 import no.nav.familie.inntektsmelding.koder.ForespørselStatus;
 import no.nav.familie.inntektsmelding.koder.ForespørselType;
 import no.nav.familie.inntektsmelding.koder.Ytelsetype;
+import no.nav.familie.inntektsmelding.typer.dto.OrganisasjonsnummerDto;
 import no.nav.familie.inntektsmelding.typer.dto.PeriodeDto;
 import no.nav.familie.inntektsmelding.typer.dto.SaksnummerDto;
 import no.nav.familie.inntektsmelding.typer.entitet.AktørIdEntitet;
@@ -258,7 +259,7 @@ public class ForespørselRepository {
         query.setMaxResults(1001);
         var result = query.getResultList();
         if (result.size() == 1001) {
-            LOG.warn("Hentet 1000 forespørsler for orgnr {}, men det finnes flere forespørsler som ikke er hentet ut", orgnr);
+            LOG.warn("Hentet 1000 forespørsler for orgnr {}, men det finnes flere forespørsler som ikke er hentet ut", OrganisasjonsnummerDto.masker(orgnr));
             var redusertListe = new ArrayList<>(result);
             redusertListe.removeLast();
             return redusertListe;
