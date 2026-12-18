@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import no.nav.familie.inntektsmelding.forespørsel.modell.ForespørselEntitet;
 import no.nav.familie.inntektsmelding.imdialog.modell.DelvisFraværsPeriodeEntitet;
@@ -27,6 +29,7 @@ import no.nav.familie.inntektsmelding.typer.entitet.AktørIdEntitet;
 import no.nav.k9.inntektsmelding.felles.AvsenderSystemDto;
 import no.nav.k9.inntektsmelding.felles.EndringsårsakerDto;
 import no.nav.k9.inntektsmelding.felles.FødselsnummerDto;
+import no.nav.k9.inntektsmelding.felles.InnsendingstypeDto;
 import no.nav.k9.inntektsmelding.felles.KontaktpersonDto;
 import no.nav.k9.inntektsmelding.felles.OmsorgspengerDto;
 import no.nav.k9.inntektsmelding.felles.OrganisasjonsnummerDto;
@@ -324,6 +327,19 @@ class InntektsmeldingApiMapperTest {
         var dto = InntektsmeldingApiMapper.mapFraEntitet(entitet, new PersonIdent("12345678901"));
 
         assertThat(dto.omsorgspenger()).isNull();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "ORDINÆR, ARBEIDSGIVERPORTAL, FORESPURT",
+        "ORDINÆR, LØNN_OG_PERSONAL_SYSTEM, FORESPURT_EKSTERN",
+        "OMSORGSPENGER_REFUSJON, ARBEIDSGIVERPORTAL, OMSORGSPENGER_REFUSJON",
+        "OMSORGSPENGER_REFUSJON, LØNN_OG_PERSONAL_SYSTEM, OMSORGSPENGER_REFUSJON_EKSTERN",
+        "ARBEIDSGIVERINITIERT_NYANSATT, ARBEIDSGIVERPORTAL, ARBEIDSGIVER_INITIERT",
+        "ARBEIDSGIVERINITIERT_UREGISTRERT, LØNN_OG_PERSONAL_SYSTEM, ARBEIDSGIVER_INITIERT"
+    })
+    void mapInnsendingstype_utledesFraInntektsmeldingTypeOgKildesystem(InntektsmeldingType type, Kildesystem kildesystem, InnsendingstypeDto forventet) {
+        assertThat(InntektsmeldingApiMapper.mapInnsendingstype(type, kildesystem)).isEqualTo(forventet);
     }
 
     /** Bygger en minimal InntektsmeldingEntitet med gitt OmsorgspengerEntitet og kaller mapFraEntitet. */

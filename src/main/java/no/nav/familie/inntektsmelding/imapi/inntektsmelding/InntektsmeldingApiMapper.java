@@ -33,6 +33,7 @@ import no.nav.k9.inntektsmelding.felles.AvsenderSystemDto;
 import no.nav.k9.inntektsmelding.felles.BortfaltNaturalytelseDto;
 import no.nav.k9.inntektsmelding.felles.EndringsårsakerDto;
 import no.nav.k9.inntektsmelding.felles.FødselsnummerDto;
+import no.nav.k9.inntektsmelding.felles.InnsendingstypeDto;
 import no.nav.k9.inntektsmelding.felles.InntektsmeldingStatusDto;
 import no.nav.k9.inntektsmelding.felles.KontaktpersonDto;
 import no.nav.k9.inntektsmelding.felles.NaturalytelsetypeDto;
@@ -126,8 +127,18 @@ class InntektsmeldingApiMapper {
             mapBortfalteNaturalytelserTilKontrakt(inntektsmelding.getBorfalteNaturalYtelser()),
             mapEndringsårsakerTilKontrakt(inntektsmelding.getEndringsårsaker()),
             mapStatusTilKontrakt(inntektsmelding.getStatus()),
-            mapOmsorgspengerTilKontrakt(inntektsmelding.getOmsorgspenger())
+            mapOmsorgspengerTilKontrakt(inntektsmelding.getOmsorgspenger()),
+            mapInnsendingstype(inntektsmelding.getInntektsmeldingType(), inntektsmelding.getKildesystem())
         );
+    }
+
+    static InnsendingstypeDto mapInnsendingstype(InntektsmeldingType inntektsmeldingType, Kildesystem kildesystem) {
+        boolean fraLps = Kildesystem.LØNN_OG_PERSONAL_SYSTEM.equals(kildesystem);
+        return switch (inntektsmeldingType) {
+            case ARBEIDSGIVERINITIERT_NYANSATT, ARBEIDSGIVERINITIERT_UREGISTRERT -> InnsendingstypeDto.ARBEIDSGIVER_INITIERT;
+            case OMSORGSPENGER_REFUSJON -> fraLps ? InnsendingstypeDto.OMSORGSPENGER_REFUSJON_EKSTERN : InnsendingstypeDto.OMSORGSPENGER_REFUSJON;
+            case ORDINÆR -> fraLps ? InnsendingstypeDto.FORESPURT_EKSTERN : InnsendingstypeDto.FORESPURT;
+        };
     }
 
     private static InntektsmeldingStatusDto mapStatusTilKontrakt(InntektsmeldingStatus status) {
