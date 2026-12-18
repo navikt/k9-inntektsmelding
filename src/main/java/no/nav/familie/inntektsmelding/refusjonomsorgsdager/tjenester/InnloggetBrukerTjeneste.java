@@ -11,6 +11,7 @@ import no.nav.familie.inntektsmelding.integrasjoner.organisasjon.OrganisasjonTje
 import no.nav.familie.inntektsmelding.integrasjoner.person.PersonTjeneste;
 import no.nav.familie.inntektsmelding.koder.Ytelsetype;
 import no.nav.familie.inntektsmelding.refusjonomsorgsdager.rest.InnloggetBrukerDto;
+import no.nav.familie.inntektsmelding.typer.dto.OrganisasjonsnummerDto;
 import no.nav.vedtak.exception.ManglerTilgangException;
 
 @ApplicationScoped
@@ -32,7 +33,7 @@ public class InnloggetBrukerTjeneste {
     }
 
     public InnloggetBrukerDto hentInnloggetBruker(Ytelsetype ytelseType, String organisasjonsnummer) {
-        LOG.info("Henter informasjon om innlogget bruker for ytelseType {} og orgnummer {}", ytelseType, organisasjonsnummer);
+        LOG.info("Henter informasjon om innlogget bruker for ytelseType {} og orgnummer {}", ytelseType, OrganisasjonsnummerDto.masker(organisasjonsnummer));
         var innloggetBruker = personTjeneste.hentInnloggetPerson(ytelseType);
         if (innloggetBruker == null) {
             throw new IllegalStateException("Fant ikke innlogget bruker i PDL.");
@@ -40,11 +41,11 @@ public class InnloggetBrukerTjeneste {
 
         var organisasjon = organisasjonTjeneste.finnOrganisasjon(organisasjonsnummer);
         if (organisasjon == null) {
-            throw new IllegalArgumentException("Fant ikke organisasjon med orgnummer " + organisasjonsnummer);
+            throw new IllegalArgumentException("Fant ikke organisasjon med orgnummer " + OrganisasjonsnummerDto.masker(organisasjonsnummer));
         }
 
         if (altinnTilgangTjeneste.manglerTilgangTilBedriften(organisasjonsnummer)) {
-            throw new ManglerTilgangException("MANGLER_TILGANG_FEIL", "Innlogget bruker har ikke tilgang til organisasjonsnummer " + organisasjonsnummer);
+            throw new ManglerTilgangException("MANGLER_TILGANG_FEIL", "Innlogget bruker har ikke tilgang til organisasjonsnummer " + OrganisasjonsnummerDto.masker(organisasjonsnummer));
         }
 
         return new InnloggetBrukerDto(

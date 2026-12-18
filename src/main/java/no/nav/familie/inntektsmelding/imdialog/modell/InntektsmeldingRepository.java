@@ -18,6 +18,7 @@ import no.nav.familie.inntektsmelding.koder.ForespørselType;
 import no.nav.familie.inntektsmelding.koder.InntektsmeldingStatus;
 import no.nav.familie.inntektsmelding.koder.InntektsmeldingType;
 import no.nav.familie.inntektsmelding.koder.Ytelsetype;
+import no.nav.familie.inntektsmelding.typer.dto.OrganisasjonsnummerDto;
 import no.nav.familie.inntektsmelding.typer.entitet.AktørIdEntitet;
 import no.nav.familie.inntektsmelding.utils.LoepenrSynlighet;
 
@@ -141,7 +142,7 @@ public class InntektsmeldingRepository {
         query.setMaxResults(1001);
         var result = query.getResultList();
         if (result.size() == 1001) {
-            LOG.warn("Hentet 1000 inntektsmeldinger for orgnr {}, men det finnes flere som ikke er hentet ut", orgnr);
+            LOG.warn("Hentet 1000 inntektsmeldinger for orgnr {}, men det finnes flere som ikke er hentet ut", OrganisasjonsnummerDto.masker(orgnr));
             var redusertListe = new ArrayList<>(result);
             redusertListe.removeLast();
             return redusertListe;
