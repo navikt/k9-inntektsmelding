@@ -10,6 +10,7 @@ import jakarta.inject.Inject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import no.nav.familie.inntektsmelding.typer.dto.OrganisasjonsnummerDto;
 import no.nav.vedtak.util.LRUCache;
 
 @ApplicationScoped
@@ -43,12 +44,12 @@ public class OrganisasjonTjeneste {
 
     public Organisasjon finnOrganisasjon(String orgNummer) {
         return finnOrganisasjonOptional(orgNummer).orElseThrow(
-            () -> new IllegalStateException("Forventet å finne organisasjon med orgnummer " + orgNummer));
+            () -> new IllegalStateException("Forventet å finne organisasjon med orgnummer " + OrganisasjonsnummerDto.masker(orgNummer)));
     }
 
     public Optional<Organisasjon> finnOrganisasjonOptional(String orgNummer) {
         if (!OrganisasjonsNummerValidator.erGyldig(orgNummer)) {
-            LOG.info("Ugyldig orgnummer: {}", orgNummer);
+            LOG.info("Ugyldig orgnummer: {}", OrganisasjonsnummerDto.masker(orgNummer));
             return Optional.empty();
         }
         return Optional.of(hent(orgNummer));
