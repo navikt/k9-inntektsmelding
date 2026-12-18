@@ -133,7 +133,7 @@ class InntektsmeldingApiMapper {
     }
 
     static InnsendingstypeDto mapInnsendingstype(InntektsmeldingType inntektsmeldingType, Kildesystem kildesystem) {
-        var fraLps = Kildesystem.LØNN_OG_PERSONAL_SYSTEM.equals(kildesystem);
+        boolean fraLps = Kildesystem.LØNN_OG_PERSONAL_SYSTEM.equals(kildesystem);
         return switch (inntektsmeldingType) {
             case ARBEIDSGIVERINITIERT_NYANSATT, ARBEIDSGIVERINITIERT_UREGISTRERT -> InnsendingstypeDto.ARBEIDSGIVER_INITIERT;
             case OMSORGSPENGER_REFUSJON -> fraLps ? InnsendingstypeDto.OMSORGSPENGER_REFUSJON_EKSTERN : InnsendingstypeDto.OMSORGSPENGER_REFUSJON;
