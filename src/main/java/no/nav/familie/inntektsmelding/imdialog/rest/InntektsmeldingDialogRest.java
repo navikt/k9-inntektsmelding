@@ -44,10 +44,8 @@ public class InntektsmeldingDialogRest {
     public static final String BASE_PATH = "/imdialog";
     private static final String HENT_OPPLYSNINGER = "/opplysninger";
     private static final String HENT_INNTEKTSMELDINGER_FOR_OPPGAVE = "/inntektsmeldinger";
-    private static final String HENT_INNTEKTSMELDINGER_FOR_ÅR = "/inntektsmeldinger-for-aar";
     private static final String HENT_INNTEKTSMELDINGER_FOR_ÅR_V2 = "/inntektsmeldinger-for-aar/v2";
     private static final String SEND_INNTEKTSMELDING = "/send-inntektsmelding";
-    private static final String SEND_INNTEKTSMELDING_OMS_REFUSJON = "/send-inntektsmelding/omsorgspenger-refusjon";
     private static final String SEND_INNTEKTSMELDING_OMS_REFUSJON_V2 = "/send-inntektsmelding/omsorgspenger-refusjon/v2";
     private static final String SEND_INNTEKTSMELDING_ARBEIDSGIVERINITIERT_NYANSATT = "/send-inntektsmelding/arbeidsgiverinitiert-nyansatt";
     private static final String SEND_INNTEKTSMELDING_ARBEIDSGIVERINITIERT_UREGISTRERT = "/send-inntektsmelding/arbeidsgiverinitiert-uregistrert";
@@ -101,31 +99,6 @@ public class InntektsmeldingDialogRest {
         return Response.ok(dto).build();
     }
 
-    /**
-     * @deprecated Bruk {@link #hentInntektsmeldingerForÅrV2(HentInntektsmeldingerForÅrV2Request)} i stedet.
-     */
-    @Deprecated(forRemoval = true)
-    @POST
-    @Path(HENT_INNTEKTSMELDINGER_FOR_ÅR)
-    @Produces(MediaType.APPLICATION_JSON + ";charset=utf-8")
-    @Tilgangskontrollert
-    public Response hentInntektsmeldingerForÅrPost(@NotNull @Valid HentInntektsmeldingerForÅrRequest request) {
-        if (erUgyldigÅr(request.år())) {
-            return Response.status(Response.Status.BAD_REQUEST).entity("Fremtidige år er ikke tillatt").build();
-        }
-
-        tilgang.sjekkAtArbeidsgiverHarTilgangTilBedrift(new OrganisasjonsnummerDto(request.arbeidsgiverIdent().ident()));
-
-        LOG.info("Henter inntektsmeldinger for år for organisasjon {}", request.arbeidsgiverIdent());
-
-        // denne metoden vil kun bli brukt for omsorgspenger da de har fagsak som strekker seg over ett år
-        var dto = inntektsmeldingTjeneste.hentInntektsmeldingerForÅr(new AktørIdEntitet(request.aktørId().id()),
-            request.arbeidsgiverIdent().ident(),
-            request.år(),
-            Ytelsetype.OMSORGSPENGER);
-        return Response.ok(dto).build();
-    }
-
     @POST
     @Path(HENT_INNTEKTSMELDINGER_FOR_ÅR_V2)
     @Produces(MediaType.APPLICATION_JSON + ";charset=utf-8")
@@ -162,22 +135,6 @@ public class InntektsmeldingDialogRest {
             new OrganisasjonsnummerDto(sendInntektsmeldingRequest.arbeidsgiverIdent().ident()));
         LOG.info("Mottok inntektsmelding for forespørsel {}", sendInntektsmeldingRequest.foresporselUuid());
         return Response.ok(inntektsmeldingMottakTjeneste.mottaInntektsmelding(sendInntektsmeldingRequest)).build();
-    }
-
-    /**
-     * @deprecated Bruk {@link #sendInntektsmeldingForOmsorgspengerRefusjonV2(SendInntektsmeldingOmsorgspengerRefusjonV2Request)} i stedet.
-     */
-    @Deprecated(forRemoval = true)
-    @POST
-    @Path(SEND_INNTEKTSMELDING_OMS_REFUSJON)
-    @Produces(MediaType.APPLICATION_JSON + ";charset=utf-8")
-    @Tilgangskontrollert
-    public Response sendInntektsmeldingForOmsorgspengerRefusjon(@NotNull @Valid SendInntektsmeldingRequest sendInntektsmeldingRequest) {
-        tilgang.sjekkAtArbeidsgiverHarTilgangTilArbeidstaker(new AktørIdEntitet(sendInntektsmeldingRequest.aktorId().id()),
-            new OrganisasjonsnummerDto(sendInntektsmeldingRequest.arbeidsgiverIdent().ident()),
-            sendInntektsmeldingRequest.startdato());
-        LOG.info("Mottok inntektsmelding for omsorgspenger refusjon for aktørId {}", sendInntektsmeldingRequest.aktorId());
-        return Response.ok(inntektsmeldingMottakTjeneste.mottaInntektsmeldingForOmsorgspengerRefusjon(sendInntektsmeldingRequest)).build();
     }
 
     @POST

@@ -36,7 +36,6 @@ public class RefusjonOmsorgsdagerRest {
     private static final Logger LOG = LoggerFactory.getLogger(RefusjonOmsorgsdagerRest.class);
 
     public static final String BASE_PATH = "/refusjon-omsorgsdager";
-    private static final String SLÅ_OPP_ARBEIDSTAKER = "/arbeidstaker";
     private static final String SLÅ_OPP_ARBEIDSTAKER_V2 = "/arbeidstaker/v2";
     private static final String INNLOGGET_BRUKER = "/innlogget-bruker";
     private static final String INNTEKTSOPPLYSNINGER = "/inntektsopplysninger";
@@ -52,27 +51,6 @@ public class RefusjonOmsorgsdagerRest {
     public RefusjonOmsorgsdagerRest(RefusjonOmsorgsdagerService refusjonOmsorgsdagerService, Tilgang tilgang) {
         this.refusjonOmsorgsdagerService = refusjonOmsorgsdagerService;
         this.tilgang = tilgang;
-    }
-
-    /**
-     * @deprecated Bruk {@link #slåOppArbeidstakerV2(SlåOppArbeidstakerV2Request)} i stedet.
-     */
-    @Deprecated(forRemoval = true)
-    @POST
-    @Path(SLÅ_OPP_ARBEIDSTAKER)
-    @Produces(MediaType.APPLICATION_JSON + ";charset=utf-8")
-    @Operation(description = "Henter opplysninger om arbeidstaker, gitt et fødselsnummer.", tags = "imdialog")
-    @Tilgangskontrollert
-    public Response slåOppArbeidstaker(
-        @Parameter(description = "Datapakke som inneholder fødselsnummeret til en arbeidstaker")
-        @NotNull @Valid
-        SlåOppArbeidstakerRequest request
-    ) {
-        if (request.årstall() != null && (request.årstall() < 2020 || request.årstall() > LocalDate.now().getYear())) {
-            return Response.status(Response.Status.BAD_REQUEST.getStatusCode(), "Årstall må være tidligst 2020 og senest dagens år").build();
-        }
-        SlåOppArbeidstakerResponse response = refusjonOmsorgsdagerService.hentArbeidstaker(request.fødselsnummer(), request.årstall());
-        return Response.ok(response).build();
     }
 
     @POST

@@ -47,34 +47,6 @@ class RefusjonOmsorgsdagerRestTest {
     }
 
     @Test
-    void slå_opp_arbeidstaker_skal_returnere_ok_response_når_arbeidstaker_finnes() {
-        var fnr = PersonIdent.fra("12345678910");
-        var request = new SlåOppArbeidstakerRequest(fnr, Ytelsetype.OMSORGSPENGER, LocalDate.now().getYear());
-        var arbeidsforhold = List.of(new SlåOppArbeidstakerResponse.ArbeidsforholdDto("999999999", "Arbeidsgiver AS", new SlåOppArbeidstakerResponse.Ansettelsesperiode(LocalDate.now(), LocalDate.now())));
-        var arbeidstakerInfo = new SlåOppArbeidstakerResponse(new SlåOppArbeidstakerResponse.Personinformasjon("fornavn", "mellomnavn", "etternavn", "23500180528", "12345"), arbeidsforhold);
-
-        when(refusjonOmsorgsdagerServiceMock.hentArbeidstaker(fnr, LocalDate.now().getYear())).thenReturn(arbeidstakerInfo);
-
-        var response = rest.slåOppArbeidstaker(request);
-
-        assertEquals(Response.Status.OK.getStatusCode(), response.getStatus());
-        assertEquals(arbeidstakerInfo, response.getEntity());
-    }
-
-    @Test
-    void slå_opp_arbeidstaker_kaster_PERSON_IKKE_FUNNET_når_arbeidstaker_ikke_finnes() {
-        var fnr = PersonIdent.fra("12345678910");
-        var request = new SlåOppArbeidstakerRequest(fnr, Ytelsetype.OMSORGSPENGER, LocalDate.now().getYear());
-
-        when(refusjonOmsorgsdagerServiceMock.hentArbeidstaker(fnr, LocalDate.now().getYear()))
-            .thenThrow(new FunksjonellException("PERSON_IKKE_FUNNET", "Fant ikke person i pdl", null));
-
-        var ex = assertThrows(FunksjonellException.class, () -> rest.slåOppArbeidstaker(request));
-
-        assertThat(ex.getMessage()).contains("PERSON_IKKE_FUNNET");
-    }
-
-    @Test
     void hent_innlogget_bruker_returnerer_ok() {
         var innloggetBruker = new HentInnloggetBrukerResponse("fornavn", "mellomnavn", "etternavn", "81549300", "123456789", "organisasjonsnavn");
 
