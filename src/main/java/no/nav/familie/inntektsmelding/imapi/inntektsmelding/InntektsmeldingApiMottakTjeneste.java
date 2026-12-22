@@ -35,6 +35,7 @@ import no.nav.familie.inntektsmelding.metrikker.MetrikkerTjeneste;
 import no.nav.familie.inntektsmelding.typer.dto.OrganisasjonsnummerDto;
 import no.nav.k9.inntektsmelding.felles.FeilInfo;
 import no.nav.k9.inntektsmelding.felles.FeilkodeDto;
+import no.nav.k9.inntektsmelding.felles.InntektsmeldingStatusDto;
 import no.nav.k9.inntektsmelding.imapi.inntektsmelding.SendInntektsmeldingRequest;
 import no.nav.k9.inntektsmelding.imapi.inntektsmelding.SendInntektsmeldingResponse;
 import no.nav.k9.inntektsmelding.imapi.inntektsmelding.SendRefusjonOmsorgspengerRequest;
@@ -81,13 +82,13 @@ public class InntektsmeldingApiMottakTjeneste {
     public SendInntektsmeldingResponse mottaInntektsmelding(SendInntektsmeldingRequest request, PersonInfo personInfo) {
         if (!harAktivtArbeidsforhold(request.fødselsnummer().fnr(), request.organisasjonsnummer().orgnr(), request.startdato())) {
             LOG.info("Inntektsmelding avvises. Arbeidstaker har ikke arbeidsforhold i bedriften. forespørselUuid: {}", request.foresporselUuid());
-            return new SendInntektsmeldingResponse(false, null, manglerArbeidsforhold(request.foresporselUuid().toString()));
+            return new SendInntektsmeldingResponse(false, null, null, manglerArbeidsforhold(request.foresporselUuid().toString()));
         }
 
         ForespørselEntitet forespørsel = forespørselBehandlingTjeneste.hentForespørsel(request.foresporselUuid()).orElse(null);
         if (forespørsel == null) {
             LOG.info("Finner ikke forespørsel for uuid {}", request.foresporselUuid());
-            return new SendInntektsmeldingResponse(false, null,
+            return new SendInntektsmeldingResponse(false, null, null,
                 new FeilInfo(FeilkodeDto.TOM_FORESPOERSEL,
                     "Finner ikke forespørsel for uuid " + request.foresporselUuid(),
                     request.foresporselUuid().toString()));
@@ -95,7 +96,7 @@ public class InntektsmeldingApiMottakTjeneste {
 
         if (ForespørselStatus.UTGÅTT.equals(forespørsel.getStatus())) {
             LOG.info("Forespørsel har status utgått, kan ikke motta inntektsmelding. forespørselUuid: {}", request.foresporselUuid());
-            return new SendInntektsmeldingResponse(false, null,
+            return new SendInntektsmeldingResponse(false, null, null,
                 new FeilInfo(FeilkodeDto.UGYLDIG_FORESPOERSEL,
                     "Det er ikke tillatt å sende inn en inntektsmelding på en forkastet forespørsel",
                     request.foresporselUuid().toString()));
@@ -108,7 +109,7 @@ public class InntektsmeldingApiMottakTjeneste {
             .orElse(null);
         if (sisteIm != null && inntektsmeldingerErLike(nyIm, sisteIm)) {
             LOG.info("Inntektsmelding avvises. Ingen endring sammenlignet med sist innsendt. forespørselUuid: {}", request.foresporselUuid());
-            return new SendInntektsmeldingResponse(false, null,
+            return new SendInntektsmeldingResponse(false, null, null,
                 new FeilInfo(FeilkodeDto.DUPLIKAT,
                     "Inntektsmelding avvises. Ingen endring sammenlignet med sist innsendt inntektsmelding med uuid: " + sisteIm.getUuid(),
                     sisteIm.getUuid().toString()));
@@ -128,9 +129,9 @@ public class InntektsmeldingApiMottakTjeneste {
             if (FeilkodeDto.NEDETID_AINNTEKT.equals(inntektFeil.get().feilkode())) {
                 Long imId = lagreImOgOpprettTaskForEtterkontroll(nyIm, forespørsel);
                 var lagretEntitet = inntektsmeldingRepository.hentInntektsmelding(imId);
-                return new SendInntektsmeldingResponse(true, lagretEntitet.getUuid(), inntektFeil.get());
+                return new SendInntektsmeldingResponse(true, lagretEntitet.getUuid(), InntektsmeldingStatusDto.MOTTATT, inntektFeil.get());
             }
-            return new SendInntektsmeldingResponse(false, null, inntektFeil.get());
+            return new SendInntektsmeldingResponse(false, null, null, inntektFeil.get());
         }
 
         Long imId = lagreOgLagJournalførTask(nyIm, forespørsel);
@@ -148,14 +149,14 @@ public class InntektsmeldingApiMottakTjeneste {
         InntektsmeldingEntitet lagretEntitet = inntektsmeldingRepository.hentInntektsmelding(imId);
         MetrikkerTjeneste.loggInnsendtInntektsmelding(lagretEntitet);
 
-        return new SendInntektsmeldingResponse(true, lagretEntitet.getUuid(), null);
+        return new SendInntektsmeldingResponse(true, lagretEntitet.getUuid(), InntektsmeldingStatusDto.GODKJENT, null);
     }
 
     public SendRefusjonOmsorgspengerResponse mottaInntektsmeldingForOmsorgspengerRefusjon(SendRefusjonOmsorgspengerRequest request,
                                                                                           PersonInfo personInfo) {
         if (!harAktivtArbeidsforhold(request.fødselsnummer().fnr(), request.organisasjonsnummer().orgnr(), request.startdato())) {
             LOG.info("Refusjonskrav avvises. Arbeidstaker har ikke arbeidsforhold i bedriften.");
-            return new SendRefusjonOmsorgspengerResponse(false, null, manglerArbeidsforhold(null));
+            return new SendRefusjonOmsorgspengerResponse(false, null, null, manglerArbeidsforhold(null));
         }
 
         var orgnummer = new OrganisasjonsnummerDto(request.organisasjonsnummer().orgnr());
@@ -182,7 +183,7 @@ public class InntektsmeldingApiMottakTjeneste {
 
         if (sisteIm != null && inntektsmeldingerErLike(nyIm, sisteIm)) {
             LOG.info("Refusjonskrav avvises. Ingen endring sammenlignet med sist innsendt.");
-            return new SendRefusjonOmsorgspengerResponse(false, null,
+            return new SendRefusjonOmsorgspengerResponse(false, null, null,
                 new FeilInfo(FeilkodeDto.DUPLIKAT,
                     "Refusjonskrav avvises. Ingen endring sammenlignet med sist innsendt inntektsmelding med uuid: " + sisteIm.getUuid(),
                     sisteIm.getUuid().toString()));
@@ -202,9 +203,9 @@ public class InntektsmeldingApiMottakTjeneste {
             if (FeilkodeDto.NEDETID_AINNTEKT.equals(inntektFeil.get().feilkode())) {
                 Long imId = lagreImOgOpprettTaskForEtterkontroll(nyIm, forespørsel);
                 var lagretEntitet = inntektsmeldingRepository.hentInntektsmelding(imId);
-                return new SendRefusjonOmsorgspengerResponse(true, lagretEntitet.getUuid(), inntektFeil.get());
+                return new SendRefusjonOmsorgspengerResponse(true, lagretEntitet.getUuid(), InntektsmeldingStatusDto.MOTTATT, inntektFeil.get());
             }
-            return new SendRefusjonOmsorgspengerResponse(false, null, inntektFeil.get());
+            return new SendRefusjonOmsorgspengerResponse(false, null, null, inntektFeil.get());
         }
 
         Long imId = lagreOgLagJournalførTask(nyIm, forespørsel);
@@ -213,7 +214,7 @@ public class InntektsmeldingApiMottakTjeneste {
         var lagretEntitet = inntektsmeldingRepository.hentInntektsmelding(imId);
         MetrikkerTjeneste.logginnsendtImOmsorgspengerRefusjon(lagretEntitet);
 
-        return new SendRefusjonOmsorgspengerResponse(true, lagretEntitet.getUuid(), null);
+        return new SendRefusjonOmsorgspengerResponse(true, lagretEntitet.getUuid(), InntektsmeldingStatusDto.GODKJENT, null);
     }
 
     private boolean harAktivtArbeidsforhold(String fødselsnummer, String orgnr, LocalDate dato) {

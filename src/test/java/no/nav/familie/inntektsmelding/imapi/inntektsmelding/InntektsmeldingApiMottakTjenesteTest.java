@@ -55,6 +55,7 @@ import no.nav.k9.inntektsmelding.felles.AvsenderSystemDto;
 import no.nav.k9.inntektsmelding.felles.EndringsårsakDto;
 import no.nav.k9.inntektsmelding.felles.EndringsårsakerDto;
 import no.nav.k9.inntektsmelding.felles.FeilkodeDto;
+import no.nav.k9.inntektsmelding.felles.InntektsmeldingStatusDto;
 import no.nav.k9.inntektsmelding.felles.FødselsnummerDto;
 import no.nav.k9.inntektsmelding.felles.KontaktpersonDto;
 import no.nav.k9.inntektsmelding.felles.OmsorgspengerDto;
@@ -178,6 +179,7 @@ class InntektsmeldingApiMottakTjenesteTest {
 
         assertThat(response.success()).isTrue();
         assertThat(response.inntektsmeldingUuid()).isEqualTo(lagretEntitet.getUuid());
+        assertThat(response.status()).isEqualTo(InntektsmeldingStatusDto.MOTTATT);
         assertThat(response.feilinformasjon().feilkode()).isEqualTo(FeilkodeDto.NEDETID_AINNTEKT);
         verify(inntektsmeldingRepository).lagreInntektsmelding(any());
         var taskCaptor = ArgumentCaptor.forClass(ProsessTaskData.class);
@@ -245,6 +247,7 @@ class InntektsmeldingApiMottakTjenesteTest {
 
         assertThat(response.success()).isTrue();
         assertThat(response.inntektsmeldingUuid()).isEqualTo(lagretEntitet.getUuid());
+        assertThat(response.status()).isEqualTo(InntektsmeldingStatusDto.GODKJENT);
         verify(inntektsmeldingRepository).lagreInntektsmelding(any());
         var taskCaptor = ArgumentCaptor.forClass(ProsessTaskData.class);
         verify(prosessTaskTjeneste).lagre(taskCaptor.capture());
@@ -288,6 +291,7 @@ class InntektsmeldingApiMottakTjenesteTest {
 
         assertThat(response.success()).isTrue();
         assertThat(response.inntektsmeldingUuid()).isEqualTo(lagretEntitet.getUuid());
+        assertThat(response.status()).isEqualTo(InntektsmeldingStatusDto.GODKJENT);
         verify(inntektsmeldingRepository).lagreInntektsmelding(any());
         var taskCaptor = ArgumentCaptor.forClass(ProsessTaskData.class);
         verify(prosessTaskTjeneste).lagre(taskCaptor.capture());
@@ -311,6 +315,7 @@ class InntektsmeldingApiMottakTjenesteTest {
         var response = tjeneste.mottaInntektsmeldingForOmsorgspengerRefusjon(lagRefusjonOmsorgspengerRequest(), PERSON_INFO);
 
         assertThat(response.success()).isTrue();
+        assertThat(response.status()).isEqualTo(InntektsmeldingStatusDto.MOTTATT);
         assertThat(response.feilinformasjon().feilkode()).isEqualTo(FeilkodeDto.NEDETID_AINNTEKT);
         verify(inntektsmeldingRepository).lagreInntektsmelding(any());
         var taskCaptor = ArgumentCaptor.forClass(ProsessTaskData.class);
