@@ -97,7 +97,7 @@ public class InntektsmeldingApiRest {
 
         if (personInfo == null || personInfo.aktørId() == null) {
             LOG.error("Finner ikke aktørId for fødselsnummer.");
-            return new SendInntektsmeldingResponse(false, null,
+            return new SendInntektsmeldingResponse(false, null, null,
                 new FeilInfo(FeilkodeDto.INGEN_AKTØR_ID,
                     "Finner ikke informasjon for fødselsnummer. Sjekk at fødselsnummer er korrekt",
                     request.foresporselUuid().toString()));
@@ -114,7 +114,7 @@ public class InntektsmeldingApiRest {
 
         if (personInfo == null || personInfo.aktørId() == null) {
             LOG.error("Finner ikke aktørId for fødselsnummer.");
-            return new SendRefusjonOmsorgspengerResponse(false, null,
+            return new SendRefusjonOmsorgspengerResponse(false, null, null,
                 new FeilInfo(FeilkodeDto.INGEN_AKTØR_ID,
                     "Finner ikke informasjon for fødselsnummer. Sjekk at fødselsnummer er korrekt",
                     null));

@@ -92,7 +92,7 @@ class InntektsmeldingApiRestTest {
         var forespørselUuid = UUID.randomUUID();
         var inntektsmeldingUuid = UUID.randomUUID();
         var request = lagSendInntektsmeldingRequest(forespørselUuid);
-        var forventetSvar = new SendInntektsmeldingResponse(true, inntektsmeldingUuid, null);
+        var forventetSvar = new SendInntektsmeldingResponse(true, inntektsmeldingUuid, InntektsmeldingStatusDto.GODKJENT, null);
 
         when(personTjeneste.hentPersonFraIdent(PERSON_IDENT)).thenReturn(PERSON_INFO);
         when(mottakTjeneste.mottaInntektsmelding(request, PERSON_INFO)).thenReturn(forventetSvar);
@@ -101,6 +101,7 @@ class InntektsmeldingApiRestTest {
 
         assertThat(svar.success()).isTrue();
         assertThat(svar.inntektsmeldingUuid()).isEqualTo(inntektsmeldingUuid);
+        assertThat(svar.status()).isEqualTo(InntektsmeldingStatusDto.GODKJENT);
         verify(mottakTjeneste).mottaInntektsmelding(request, PERSON_INFO);
     }
 
@@ -136,7 +137,7 @@ class InntektsmeldingApiRestTest {
     void skal_sende_refusjonskrav_omsorgspenger_ok() {
         var inntektsmeldingUuid = UUID.randomUUID();
         var request = lagRefusjonOmsorgspengerRequest();
-        var forventetSvar = new SendRefusjonOmsorgspengerResponse(true, inntektsmeldingUuid, null);
+        var forventetSvar = new SendRefusjonOmsorgspengerResponse(true, inntektsmeldingUuid, InntektsmeldingStatusDto.GODKJENT, null);
 
         when(personTjeneste.hentPersonFraIdent(PERSON_IDENT)).thenReturn(PERSON_INFO);
         when(mottakTjeneste.mottaInntektsmeldingForOmsorgspengerRefusjon(request, PERSON_INFO)).thenReturn(forventetSvar);
