@@ -8,15 +8,12 @@ import jakarta.inject.Inject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import no.nav.familie.inntektsmelding.forespørsel.modell.ForespørselEntitet;
 import no.nav.familie.inntektsmelding.forespørsel.tjenester.ForespørselBehandlingTjeneste;
 import no.nav.familie.inntektsmelding.forespørsel.tjenester.LukkeÅrsak;
-import no.nav.familie.inntektsmelding.imdialog.modell.InntektsmeldingEntitet;
 import no.nav.familie.inntektsmelding.imdialog.modell.InntektsmeldingRepository;
 import no.nav.familie.inntektsmelding.imdialog.rest.InntektsmeldingResponseDto;
 import no.nav.familie.inntektsmelding.imdialog.rest.SendInntektsmeldingArbeidsgiverinitiertNyansattRequest;
 import no.nav.familie.inntektsmelding.imdialog.rest.SendInntektsmeldingRequest;
-import no.nav.familie.inntektsmelding.imdialog.task.SendTilJoarkTask;
 import no.nav.familie.inntektsmelding.koder.ForespørselStatus;
 import no.nav.familie.inntektsmelding.koder.ForespørselType;
 import no.nav.familie.inntektsmelding.koder.Ytelsetype;
@@ -25,15 +22,13 @@ import no.nav.familie.inntektsmelding.typer.dto.KodeverkMapper;
 import no.nav.familie.inntektsmelding.typer.dto.OrganisasjonsnummerDto;
 import no.nav.familie.inntektsmelding.typer.entitet.AktørIdEntitet;
 import no.nav.vedtak.exception.TekniskException;
-import no.nav.vedtak.felles.prosesstask.api.ProsessTaskData;
-import no.nav.vedtak.felles.prosesstask.api.ProsessTaskTjeneste;
 
 @ApplicationScoped
 public class InntektsmeldingMottakTjeneste {
     private static final Logger LOG = LoggerFactory.getLogger(InntektsmeldingMottakTjeneste.class);
     private ForespørselBehandlingTjeneste forespørselBehandlingTjeneste;
     private InntektsmeldingRepository inntektsmeldingRepository;
-    private ProsessTaskTjeneste prosessTaskTjeneste;
+    private InntektsmeldingTjeneste inntektsmeldingTjeneste;
 
     InntektsmeldingMottakTjeneste() {
         // CDI
@@ -42,10 +37,10 @@ public class InntektsmeldingMottakTjeneste {
     @Inject
     public InntektsmeldingMottakTjeneste(ForespørselBehandlingTjeneste forespørselBehandlingTjeneste,
                                          InntektsmeldingRepository inntektsmeldingRepository,
-                                         ProsessTaskTjeneste prosessTaskTjeneste) {
+                                         InntektsmeldingTjeneste inntektsmeldingTjeneste) {
         this.forespørselBehandlingTjeneste = forespørselBehandlingTjeneste;
         this.inntektsmeldingRepository = inntektsmeldingRepository;
-        this.prosessTaskTjeneste = prosessTaskTjeneste;
+        this.inntektsmeldingTjeneste = inntektsmeldingTjeneste;
     }
 
     public InntektsmeldingResponseDto mottaInntektsmelding(SendInntektsmeldingRequest sendInntektsmeldingRequest) {
@@ -62,7 +57,7 @@ public class InntektsmeldingMottakTjeneste {
         var aktorId = new AktørIdEntitet(sendInntektsmeldingRequest.aktorId().id());
         var orgnummer = new OrganisasjonsnummerDto(sendInntektsmeldingRequest.arbeidsgiverIdent().ident());
         var inntektsmeldingEntitet = InntektsmeldingMapper.mapTilEntitet(sendInntektsmeldingRequest, forespørselEntitet);
-        var imId = lagreOgLagJournalførTask(inntektsmeldingEntitet, forespørselEntitet);
+        var imId = inntektsmeldingTjeneste.lagreGodkjentOgLagJournalførTask(inntektsmeldingEntitet, forespørselEntitet);
 
         // ved første im skal vi ferdigstille forespørsel. Ved andre skal vi oppdatere arbeidsgiverportalen og dialogporten
         if (antallInntektsmeldinger == 0) {
@@ -105,7 +100,7 @@ public class InntektsmeldingMottakTjeneste {
             .orElseThrow(this::manglerForespørselFeil);
 
         var imEnitet = InntektsmeldingMapper.mapTilEntitet(sendInntektsmeldingRequest, forespørselEnitet);
-        var imId = lagreOgLagJournalførTask(imEnitet, forespørselEnitet);
+        var imId = inntektsmeldingTjeneste.lagreGodkjentOgLagJournalførTask(imEnitet, forespørselEnitet);
 
         // for omsorgspenger refusjon oppretter vi alltid en ny forespørsel som vi må ferdigstille
         forespørselBehandlingTjeneste.opprettTaskForFerdigstillForespørsel(forespørselUuid,
@@ -141,7 +136,7 @@ public class InntektsmeldingMottakTjeneste {
         int antallInntektsmeldinger = forespørselEntitet.getInntektsmeldinger().size();
 
         var inntektsmeldingEntitet = InntektsmeldingMapper.mapTilEntitetForArbeidsgiverinitiertNyansatt(request, forespørselEntitet);
-        var inntektsmeldingId = lagreOgLagJournalførTask(inntektsmeldingEntitet, forespørselEntitet);
+        var inntektsmeldingId = inntektsmeldingTjeneste.lagreGodkjentOgLagJournalførTask(inntektsmeldingEntitet, forespørselEntitet);
 
         MetrikkerTjeneste.loggInnsendtAGIRefusjonNyansatt(inntektsmeldingEntitet);
 
@@ -184,7 +179,7 @@ public class InntektsmeldingMottakTjeneste {
         int antallInntektsmeldinger = forespørselEntitet.getInntektsmeldinger().size();
 
         var inntektsmeldingEntitet = InntektsmeldingMapper.mapTilEntitet(request, forespørselEntitet);
-        var inntektsmeldingId = lagreOgLagJournalførTask(inntektsmeldingEntitet, forespørselEntitet);
+        var inntektsmeldingId = inntektsmeldingTjeneste.lagreGodkjentOgLagJournalførTask(inntektsmeldingEntitet, forespørselEntitet);
 
         MetrikkerTjeneste.loggInnsendtAGIUregistrert(inntektsmeldingEntitet);
 
@@ -207,25 +202,6 @@ public class InntektsmeldingMottakTjeneste {
         var opprettetInntektsmeldingEntitet = inntektsmeldingRepository.hentInntektsmelding(inntektsmeldingId);
 
         return InntektsmeldingMapper.mapFraEntitet(opprettetInntektsmeldingEntitet, forespørselUuid);
-    }
-
-    private Long lagreOgLagJournalførTask(InntektsmeldingEntitet inntektsmeldingEntitet, ForespørselEntitet forespørsel) {
-        var ytelseType = inntektsmeldingEntitet.getYtelsetype();
-        LOG.info("Lagrer inntektsmelding for for ytelse {} og fagsak saksnummer {}", ytelseType, forespørsel.getSaksnummer().orElse(null));
-
-        var imId = inntektsmeldingRepository.lagreInntektsmelding(inntektsmeldingEntitet);
-        opprettTaskForSendTilJoark(imId, ytelseType, forespørsel);
-        return imId;
-    }
-
-    private void opprettTaskForSendTilJoark(Long imId, Ytelsetype ytelsetype, ForespørselEntitet forespørsel) {
-        var task = ProsessTaskData.forProsessTask(SendTilJoarkTask.class);
-
-        forespørsel.getSaksnummer().ifPresent(task::setSaksnummer);
-        task.setProperty(SendTilJoarkTask.KEY_INNTEKTSMELDING_ID, imId.toString());
-        task.setProperty(SendTilJoarkTask.KEY_YTELSE_TYPE, ytelsetype.toString());
-        prosessTaskTjeneste.lagre(task);
-        LOG.info("Opprettet task for oversending til joark");
     }
 
     private TekniskException manglerForespørselFeil() {

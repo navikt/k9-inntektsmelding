@@ -3,7 +3,6 @@ package no.nav.familie.inntektsmelding.integrasjoner.joark;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
-import java.util.UUID;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -83,7 +82,8 @@ public class JoarkTjeneste {
             .medBehandlingstema(mapBehandlingTema(inntektsmeldingEntitet.getYtelsetype()))
             .medDatoMottatt(inntektsmeldingEntitet.getOpprettetTidspunkt().toLocalDate())
             .medTema(TEMA_K9)
-            .medEksternReferanseId(UUID.randomUUID().toString())
+            // Samme id ved nye forsøk gjør at Joark svarer 409 med eksisterende journalpost i stedet for å lage en ny
+            .medEksternReferanseId(inntektsmeldingEntitet.getUuid().toString())
             .medJournalfoerendeEnhet(JOURNALFØRENDE_ENHET)
             .medKanal(KANAL)
             .medTilleggsopplysninger(List.of(new Tilleggsopplysning(INNTEKTSMELDING_TYPE, inntektsmeldingEntitet.getInntektsmeldingType().name())))
