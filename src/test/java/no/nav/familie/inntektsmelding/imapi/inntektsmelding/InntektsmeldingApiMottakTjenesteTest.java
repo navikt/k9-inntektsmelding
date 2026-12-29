@@ -51,6 +51,7 @@ import no.nav.familie.inntektsmelding.koder.Kildesystem;
 import no.nav.familie.inntektsmelding.koder.Ytelsetype;
 import no.nav.familie.inntektsmelding.typer.dto.MånedslønnStatus;
 import no.nav.familie.inntektsmelding.typer.entitet.AktørIdEntitet;
+import no.nav.familie.inntektsmelding.koder.InntektsmeldingStatus;
 import no.nav.k9.inntektsmelding.felles.AvsenderSystemDto;
 import no.nav.k9.inntektsmelding.felles.EndringsårsakDto;
 import no.nav.k9.inntektsmelding.felles.EndringsårsakerDto;
@@ -86,7 +87,6 @@ class InntektsmeldingApiMottakTjenesteTest {
     private ProsessTaskTjeneste prosessTaskTjeneste;
     @Mock
     private InntektTjeneste inntektTjeneste;
-    @Mock
     private InntektsmeldingTjeneste inntektsmeldingTjeneste;
     @Mock
     private PersonTjeneste personTjeneste;
@@ -97,6 +97,7 @@ class InntektsmeldingApiMottakTjenesteTest {
 
     @BeforeEach
     void setUp() {
+        inntektsmeldingTjeneste = spy(new InntektsmeldingTjeneste(forespørselBehandlingTjeneste, inntektsmeldingRepository, null, prosessTaskTjeneste));
         tjeneste = new InntektsmeldingApiMottakTjeneste(
             forespørselBehandlingTjeneste, inntektsmeldingRepository, prosessTaskTjeneste, inntektTjeneste, inntektsmeldingTjeneste, personTjeneste,
             arbeidsforholdTjeneste);
@@ -181,7 +182,9 @@ class InntektsmeldingApiMottakTjenesteTest {
         assertThat(response.inntektsmeldingUuid()).isEqualTo(lagretEntitet.getUuid());
         assertThat(response.status()).isEqualTo(InntektsmeldingStatusDto.MOTTATT);
         assertThat(response.feilinformasjon().feilkode()).isEqualTo(FeilkodeDto.NEDETID_AINNTEKT);
-        verify(inntektsmeldingRepository).lagreInntektsmelding(any());
+        var imCaptor = ArgumentCaptor.forClass(InntektsmeldingEntitet.class);
+        verify(inntektsmeldingRepository).lagreInntektsmelding(imCaptor.capture());
+        assertThat(imCaptor.getValue().getStatus()).isEqualTo(InntektsmeldingStatus.VENTER_VURDERING);
         var taskCaptor = ArgumentCaptor.forClass(ProsessTaskData.class);
         verify(prosessTaskTjeneste).lagre(taskCaptor.capture());
         assertThat(taskCaptor.getValue().taskType().value()).isEqualTo(KontrollerInntektsmeldingEtterNedetidTask.TASK_TYPE);
@@ -248,11 +251,32 @@ class InntektsmeldingApiMottakTjenesteTest {
         assertThat(response.success()).isTrue();
         assertThat(response.inntektsmeldingUuid()).isEqualTo(lagretEntitet.getUuid());
         assertThat(response.status()).isEqualTo(InntektsmeldingStatusDto.GODKJENT);
-        verify(inntektsmeldingRepository).lagreInntektsmelding(any());
+        var imCaptor = ArgumentCaptor.forClass(InntektsmeldingEntitet.class);
+        verify(inntektsmeldingRepository).lagreInntektsmelding(imCaptor.capture());
+        assertThat(imCaptor.getValue().getStatus()).isEqualTo(InntektsmeldingStatus.GODKJENT);
         var taskCaptor = ArgumentCaptor.forClass(ProsessTaskData.class);
         verify(prosessTaskTjeneste).lagre(taskCaptor.capture());
         assertThat(taskCaptor.getValue().taskType().value()).isEqualTo(SendTilJoarkTask.TASK_TYPE);
         verify(forespørselBehandlingTjeneste).opprettTaskForFerdigstillForespørsel(eq(FORESPORSEL_UUID), any(), any(), any(), any());
+    }
+
+    @Test
+    void korrigering_før_forrige_er_journalført_setter_ikke_forrige_til_utdatert() {
+        var forespørsel = spy(lagForespørsel());
+        when(forespørselBehandlingTjeneste.hentForespørsel(FORESPORSEL_UUID)).thenReturn(Optional.of(forespørsel));
+        when(inntektTjeneste.hentInntekt(any(), any(), any(), any(), any()))
+            .thenReturn(new Inntektsopplysninger(INNTEKT, ORGNR, List.of()));
+        stubLagring(forespørsel);
+        tjeneste.mottaInntektsmelding(lagRequest(), PERSON_INFO);
+        var imCaptor = ArgumentCaptor.forClass(InntektsmeldingEntitet.class);
+        verify(inntektsmeldingRepository).lagreInntektsmelding(imCaptor.capture());
+        var forrige = imCaptor.getValue();
+        when(forespørsel.getInntektsmeldinger()).thenReturn(List.of(forrige));
+
+        tjeneste.mottaInntektsmelding(lagRequestMedEndringsårsak(), PERSON_INFO);
+
+        assertThat(forrige.getStatus()).isEqualTo(InntektsmeldingStatus.GODKJENT);
+        verify(inntektsmeldingTjeneste, never()).oppdaterInntektsmeldingStatus(forrige.getUuid(), InntektsmeldingStatus.UTDATERT);
     }
 
     @Test

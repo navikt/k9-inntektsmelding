@@ -20,7 +20,6 @@ import no.nav.familie.inntektsmelding.forespørsel.tjenester.LukkeÅrsak;
 import no.nav.familie.inntektsmelding.imdialog.modell.InntektsmeldingEntitet;
 import no.nav.familie.inntektsmelding.imdialog.modell.InntektsmeldingRepository;
 import no.nav.familie.inntektsmelding.imdialog.task.KontrollerInntektsmeldingEtterNedetidTask;
-import no.nav.familie.inntektsmelding.imdialog.task.SendTilJoarkTask;
 import no.nav.familie.inntektsmelding.imdialog.tjenester.InntektsmeldingTjeneste;
 import no.nav.familie.inntektsmelding.integrasjoner.aareg.ArbeidsforholdTjeneste;
 import no.nav.familie.inntektsmelding.integrasjoner.inntektskomponent.InntektTjeneste;
@@ -134,7 +133,7 @@ public class InntektsmeldingApiMottakTjeneste {
             return new SendInntektsmeldingResponse(false, null, null, inntektFeil.get());
         }
 
-        Long imId = lagreOgLagJournalførTask(nyIm, forespørsel);
+        Long imId = inntektsmeldingTjeneste.lagreGodkjentOgLagJournalførTask(nyIm, forespørsel);
         OrganisasjonsnummerDto orgnummer = new OrganisasjonsnummerDto(request.organisasjonsnummer().orgnr());
 
         // ved første im skal vi ferdigstille forespørsel. Ved andre skal vi oppdatere arbeidsgiverportalen og dialogporten
@@ -208,7 +207,7 @@ public class InntektsmeldingApiMottakTjeneste {
             return new SendRefusjonOmsorgspengerResponse(false, null, null, inntektFeil.get());
         }
 
-        Long imId = lagreOgLagJournalførTask(nyIm, forespørsel);
+        Long imId = inntektsmeldingTjeneste.lagreGodkjentOgLagJournalførTask(nyIm, forespørsel);
         forespørselBehandlingTjeneste.opprettTaskForFerdigstillForespørsel(forespørselUuid, personInfo.aktørId(), orgnummer, LukkeÅrsak.ORDINÆR_INNSENDING, Optional.of(nyIm));
 
         var lagretEntitet = inntektsmeldingRepository.hentInntektsmelding(imId);
@@ -311,7 +310,7 @@ public class InntektsmeldingApiMottakTjeneste {
                 inntektFraAInntekt.gjennomsnitt(), inntektsmelding.getMånedInntekt());
             forespørselBehandlingTjeneste.sendMeldingOmAvvistInntektsmelding(forespørsel, feilmelding);
         } else {
-            opprettTaskForSendTilJoark(inntektsmelding, forespørsel, inntektsmeldingId);
+            inntektsmeldingTjeneste.lagreGodkjentOgLagJournalførTask(inntektsmelding, forespørsel);
             OrganisasjonsnummerDto orgnummer = new OrganisasjonsnummerDto(inntektsmelding.getArbeidsgiverIdent());
             if (ForespørselStatus.FERDIG.equals(forespørsel.getStatus())) {
                 forespørselBehandlingTjeneste.oppdaterPortalerMedEndretInntektsmelding(
@@ -342,20 +341,5 @@ public class InntektsmeldingApiMottakTjeneste {
         task.setProperty(KontrollerInntektsmeldingEtterNedetidTask.KEY_INNTEKTSMELDING_ID, imId.toString());
         prosessTaskTjeneste.lagre(task);
         return imId;
-    }
-
-    private Long lagreOgLagJournalførTask(InntektsmeldingEntitet inntektsmelding, ForespørselEntitet forespørsel) {
-        LOG.info("Lagrer inntektsmelding fra LPS-system for ytelse {} og saksnummer {}", inntektsmelding.getYtelsetype(), forespørsel.getSaksnummer().orElse(null));
-        Long imId = inntektsmeldingRepository.lagreInntektsmelding(inntektsmelding);
-        opprettTaskForSendTilJoark(inntektsmelding, forespørsel, imId);
-        return imId;
-    }
-
-    private void opprettTaskForSendTilJoark(InntektsmeldingEntitet inntektsmelding, ForespørselEntitet forespørsel, Long imId) {
-        ProsessTaskData task = ProsessTaskData.forProsessTask(SendTilJoarkTask.class);
-        forespørsel.getSaksnummer().ifPresent(task::setSaksnummer);
-        task.setProperty(SendTilJoarkTask.KEY_INNTEKTSMELDING_ID, imId.toString());
-        task.setProperty(SendTilJoarkTask.KEY_YTELSE_TYPE, inntektsmelding.getYtelsetype().toString());
-        prosessTaskTjeneste.lagre(task);
     }
 }

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -64,7 +65,6 @@ class InntektsmeldingApiMottakTjenesteEtterkontrollTest {
     private ProsessTaskTjeneste prosessTaskTjeneste;
     @Mock
     private InntektTjeneste inntektTjeneste;
-    @Mock
     private InntektsmeldingTjeneste inntektsmeldingTjeneste;
     @Mock
     private PersonTjeneste personTjeneste;
@@ -77,6 +77,7 @@ class InntektsmeldingApiMottakTjenesteEtterkontrollTest {
 
     @BeforeEach
     void setUp() {
+        inntektsmeldingTjeneste = spy(new InntektsmeldingTjeneste(forespørselBehandlingTjeneste, inntektsmeldingRepository, null, prosessTaskTjeneste));
         tjeneste = new InntektsmeldingApiMottakTjeneste(
             forespørselBehandlingTjeneste, inntektsmeldingRepository, prosessTaskTjeneste, inntektTjeneste, inntektsmeldingTjeneste, personTjeneste,
             arbeidsforholdTjeneste);
@@ -127,18 +128,17 @@ class InntektsmeldingApiMottakTjenesteEtterkontrollTest {
     }
 
     @Test
-    void ugyldig_inntekt_med_årsak_oppretter_joark_task_uten_synkron_statusendring() {
+    void ugyldig_inntekt_med_årsak_godkjennes_og_oppretter_joark_task() {
         // diff = 10100 > akseptert avvik, men endringsårsak er oppgitt → skal ikke avvises
         var årsak = EndringsårsakEntitet.builder().medÅrsak(Endringsårsak.BONUS).build();
-        when(inntektsmeldingRepository.hentInntektsmelding(ETTERKONTROLL_IM_ID))
-            .thenReturn(lagImEntitet(List.of(årsak)));
+        var imMedÅrsak = lagImEntitet(List.of(årsak));
+        when(inntektsmeldingRepository.hentInntektsmelding(ETTERKONTROLL_IM_ID)).thenReturn(imMedÅrsak);
         when(inntektTjeneste.hentInntekt(any(), any(), any(), any(), any()))
             .thenReturn(new Inntektsopplysninger(new BigDecimal("60100"), ORGNR, List.of()));
 
         tjeneste.kontrollerInntektsmeldingEtterNedetid(ETTERKONTROLL_IM_ID);
 
-        // Status settes ikke synkront - det gjøres først når SendTilJoarkTask kjører
-        verify(inntektsmeldingTjeneste, never()).oppdaterInntektsmeldingStatus(any(), any());
+        assertThat(imMedÅrsak.getStatus()).isEqualTo(InntektsmeldingStatus.GODKJENT);
         var taskCaptor = ArgumentCaptor.forClass(ProsessTaskData.class);
         verify(prosessTaskTjeneste).lagre(taskCaptor.capture());
         assertThat(taskCaptor.getValue().taskType().value()).isEqualTo(SendTilJoarkTask.TASK_TYPE);
@@ -152,7 +152,7 @@ class InntektsmeldingApiMottakTjenesteEtterkontrollTest {
 
         tjeneste.kontrollerInntektsmeldingEtterNedetid(ETTERKONTROLL_IM_ID);
 
-        verify(inntektsmeldingTjeneste, never()).oppdaterInntektsmeldingStatus(any(), any());
+        assertThat(imEntitet.getStatus()).isEqualTo(InntektsmeldingStatus.GODKJENT);
         var taskCaptor = ArgumentCaptor.forClass(ProsessTaskData.class);
         verify(prosessTaskTjeneste).lagre(taskCaptor.capture());
         assertThat(taskCaptor.getValue().taskType().value()).isEqualTo(SendTilJoarkTask.TASK_TYPE);
@@ -168,7 +168,7 @@ class InntektsmeldingApiMottakTjenesteEtterkontrollTest {
 
         tjeneste.kontrollerInntektsmeldingEtterNedetid(ETTERKONTROLL_IM_ID);
 
-        verify(inntektsmeldingTjeneste, never()).oppdaterInntektsmeldingStatus(any(), any());
+        assertThat(imEntitet.getStatus()).isEqualTo(InntektsmeldingStatus.GODKJENT);
         var taskCaptor = ArgumentCaptor.forClass(ProsessTaskData.class);
         verify(prosessTaskTjeneste).lagre(taskCaptor.capture());
         assertThat(taskCaptor.getValue().taskType().value()).isEqualTo(SendTilJoarkTask.TASK_TYPE);
@@ -185,7 +185,7 @@ class InntektsmeldingApiMottakTjenesteEtterkontrollTest {
 
         tjeneste.kontrollerInntektsmeldingEtterNedetid(ETTERKONTROLL_IM_ID);
 
-        verify(inntektsmeldingTjeneste, never()).oppdaterInntektsmeldingStatus(any(), any());
+        assertThat(imEntitet.getStatus()).isEqualTo(InntektsmeldingStatus.GODKJENT);
         verify(prosessTaskTjeneste).lagre(any(ProsessTaskData.class));
     }
 

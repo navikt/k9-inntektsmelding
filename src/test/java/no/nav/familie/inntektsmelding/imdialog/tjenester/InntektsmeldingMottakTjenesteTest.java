@@ -80,7 +80,8 @@ class InntektsmeldingMottakTjenesteTest {
 
     @BeforeEach
     void setUp() {
-        inntektsmeldingMottakTjeneste = new InntektsmeldingMottakTjeneste(forespørselBehandlingTjeneste, inntektsmeldingRepository, prosessTaskTjeneste);
+        inntektsmeldingMottakTjeneste = new InntektsmeldingMottakTjeneste(forespørselBehandlingTjeneste, inntektsmeldingRepository,
+            new InntektsmeldingTjeneste(forespørselBehandlingTjeneste, inntektsmeldingRepository, null, prosessTaskTjeneste));
     }
 
 

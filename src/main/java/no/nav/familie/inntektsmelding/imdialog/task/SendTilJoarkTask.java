@@ -10,7 +10,6 @@ import no.nav.familie.inntektsmelding.imdialog.modell.InntektsmeldingEntitet;
 import no.nav.familie.inntektsmelding.imdialog.tjenester.InntektsmeldingTjeneste;
 import no.nav.familie.inntektsmelding.integrasjoner.dokgen.K9DokgenTjeneste;
 import no.nav.familie.inntektsmelding.integrasjoner.joark.JoarkTjeneste;
-import no.nav.familie.inntektsmelding.koder.InntektsmeldingStatus;
 import no.nav.familie.inntektsmelding.metrikker.bigquery.PubliserInntektsmeldingStatistikkTask;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTask;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskData;
@@ -61,7 +60,6 @@ public class SendTilJoarkTask implements ProsessTaskHandler {
         byte[] pdf = k9DokgenTjeneste.mapDataOgGenererPdf(inntektsmelding);
 
         joarkTjeneste.journalførInntektsmelding(xml, inntektsmelding, pdf, saksnummer);
-        inntektsmeldingTjeneste.oppdaterInntektsmeldingStatus(inntektsmelding.getUuid(), InntektsmeldingStatus.GODKJENT);
         prosessTaskTjeneste.lagre(PubliserInntektsmeldingStatistikkTask.opprettTask(inntektsmeldingId, saksnummer));
         LOG.info("Sluttfører task oversendJoark");
     }

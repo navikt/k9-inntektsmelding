@@ -84,7 +84,6 @@ class JoarkTjenesteTest {
 
         var testBedrift = new Organisasjon("Test Bedrift", arbeidsgiverIdent);
 
-        // Kan foreløpig ikke teste med spesifikk request i mock siden eksternreferanse genereres on the fly
         when(organisasjonTjeneste.finnOrganisasjon(arbeidsgiverIdent)).thenReturn(testBedrift);
         when(klient.opprettJournalpost(any(), anyBoolean())).thenReturn(new OpprettJournalpostResponse("9999", false, Collections.emptyList()));
 
@@ -104,6 +103,7 @@ class JoarkTjenesteTest {
         assertThat(opprettJournalpostRequest.sak().fagsaksystem()).isEqualTo(Fagsystem.K9SAK.getOffisiellKode());
         assertThat(opprettJournalpostRequest.sak().sakstype()).isEqualTo(Sak.Sakstype.FAGSAK);
         assertThat(opprettJournalpostRequest.bruker().id()).isEqualTo(aktør);
+        assertThat(opprettJournalpostRequest.eksternReferanseId()).isEqualTo(inntektsmelding.getUuid().toString());
     }
 
     @Test
@@ -131,7 +131,6 @@ class JoarkTjenesteTest {
             .medBortfaltNaturalytelser(Collections.singletonList(naturalytelse))
             .build();
 
-        // Kan foreløpig ikke teste med spesifikk request i mock siden eksternreferanse genereres on the fly
         when(personTjeneste.hentPersonInfoFraAktørId(new AktørIdEntitet(aktørIdArbeidsgiver))).thenReturn(
             new PersonInfo("Navn", null, "Navnesen", new PersonIdent("9999999999999"), aktørIdSøker, LocalDate.now(), null));
         when(klient.opprettJournalpost(any(), anyBoolean())).thenReturn(new OpprettJournalpostResponse("9999", false, Collections.emptyList()));
